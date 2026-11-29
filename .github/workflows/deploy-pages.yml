@@ -1,45 +1,67 @@
 name: Deploy OGURI Pages
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: oguri-pages
+  cancel-in-progress: false
+
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
-      OGURI_WEB_BASE: /${{ github.event.repository.name }}/
+      OGURI_WEB_BASE: /oguri-panel/
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Node 22
-        uses: actions/setup-node@v4
+      - name: Baixar codigo
+        uses: actions/checkout@v6
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Verificar configuração pública
+          package-manager-cache: false
+
+      - name: Conferir variaveis do Supabase
         run: |
-          test -n "$VITE_SUPABASE_URL" || (echo 'Defina VITE_SUPABASE_URL em Variables' && exit 1)
-          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || (echo 'Defina VITE_SUPABASE_PUBLISHABLE_KEY em Variables' && exit 1)
-      - name: Instalar dependências
+          test -n "$VITE_SUPABASE_URL" || (echo 'Falta VITE_SUPABASE_URL em Settings > Secrets and variables > Actions > Variables' && exit 1)
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || (echo 'Falta VITE_SUPABASE_PUBLISHABLE_KEY em Variables' && exit 1)
+
+      - name: Instalar dependencias
         run: npm install --no-audit --no-fund
-      - name: Gerar site
+
+      - name: Compilar frontend
         run: npm run build
-      - name: Preparar Pages
+
+      - name: Conferir arquivos compilados
+        run: |
+          test -f dist/index.html || (echo 'dist/index.html nao foi criado' && exit 1)
+          ls -la dist
+
+      - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Enviar artefatos
-        uses: actions/upload-pages-artifact@v3
+
+      - name: Enviar site compilado
+        uses: actions/upload-pages-artifact@v4
         with:
           path: ./dist
-      - name: Publicar
-        id: deploy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publicar no GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
