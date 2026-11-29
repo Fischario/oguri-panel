@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080d15"><meta name="description" content="OGURI · Daily Control"><title>OGURI / Daily Control</title><link rel="icon" href="%BASE_URL%assets/knight-mark.png" type="image/png"><link rel="stylesheet" href="/src/styles.css"><script type="module" src="/src/main.js"></script></head>
+<body>
+<div class="shell" id="shell" hidden>
+  <header class="topbar">
+    <div class="brand" aria-label="OGURI Crap"><img src="%BASE_URL%assets/knight-mark.png" alt="Cavalo OGURI" width="48" height="52"><span class="brand-line"></span><span class="brand-text"><b>OGURI</b><small><strong>CRAP</strong></small></span></div>
+    <nav class="tabs" aria-label="Navegação principal">
+      <button class="nav active" data-view="overview"><span class="nav-icon">▣</span>Painel</button>
+      <button class="nav" data-view="accounts"><span class="nav-icon">♙</span>Contas</button>
+      <button class="nav" data-view="runs"><span class="nav-icon">◷</span>Histórico</button>
+      <button class="nav" data-view="logs"><span class="nav-icon">≡</span>Logs</button>
+      <button class="nav" data-view="settings"><span class="nav-icon">⚙</span>Ajustes</button>
+    </nav>
+    <div class="top-right"><div class="top-connection"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div><div class="carat-badge" title="Carats ganhos com saldo confirmado pelo jogo"><img id="caratIcon" src="%BASE_URL%assets/carat.png" alt="Carat" width="25" height="29"><span id="caratCount">0</span></div><span id="caratRate" class="carat-rate">+0/min</span><button class="logout" id="logout" type="button" title="Encerrar sessão">Sair</button></div>
+  </header>
+  <main class="main">
+    <section id="view-overview" class="view visible">
+      <div class="headline"><div><div class="headline-title"><span class="slashes">//</span><h1>Daily Control</h1><span class="head-divider"></span><p>Acompanhamento diário das contas</p></div></div><div class="auto-status" aria-label="Status automático"><span class="auto-dot" aria-hidden="true"></span><div><strong>AUTOMÁTICO</strong><small id="nextReset">RESET DIÁRIO · 12:00 BRT</small></div></div></div>
+      <div id="runGuard" class="run-guard" role="status" aria-live="polite" hidden></div>
+      <div class="metric-strip"><div class="metric"><span class="metric-icon">♙</span><div><small>CONTAS ATIVAS</small><strong id="countAccounts">—</strong></div></div><div class="metric"><span class="metric-icon">✓</span><div><small>CONCLUÍDAS</small><strong id="countGood">—</strong></div></div><div class="metric"><span class="metric-icon">☷</span><div><small>PROCESSADAS</small><strong id="countProcessed">—</strong></div></div><div class="metric"><span class="metric-icon">▷</span><div><small>COM PENDÊNCIAS</small><strong id="countFailed">—</strong></div></div></div>
+      <div class="dashboard-grid">
+        <div class="dashboard-left">
+          <section class="panel execution"><div class="panel-top"><h2><span class="slashes">//</span> Execução diária</h2><span id="jobLabel" class="pill">INATIVO</span></div><div class="execution-top"><strong id="runStatus">Nenhuma execução</strong><span id="progressPercent">0%</span></div><div class="progress"><div id="progressBar"></div></div><div id="progressPhase" class="phase">Aguardando execução</div><div class="account-compact-list" id="overviewAccounts"><p class="empty">Sem dailies executadas.</p></div></section>
+          <section class="panel history-mini"><div class="panel-top"><h2><span class="slashes">//</span> Histórico</h2><div class="panel-tools"><button id="clearHistoryMini" class="plain-btn" type="button" title="Apagar histórico e logs">🗑 Limpar</button><button class="plain-btn" data-goto="runs">Ver tudo ↗</button></div></div><div id="miniHistory" class="mini-history"><p class="empty">Nenhuma atividade.</p></div></section>
+        </div>
+        <section class="panel workspace"><div class="panel-top"><h2><span class="slashes">//</span> <span class="workspace-title">WORKSPACE</span></h2><span class="future-pill"></span></div><div class="workspace-grid"><div class="workspace-center"><div class="add-icon">+</div><strong>Workspace</strong><small></small></div></div><div class="workspace-corner"></div></section>
+      </div>
+      <div class="footer-bar"><span id="health" class="footer-status">Aguardando sincronização…</span><span id="clock"></span></div>
+    </section>
+    <section id="view-accounts" class="view"><div class="section-head"><div><span class="section-kicker">// CONTAS</span><h1>Contas</h1><p>Contas ativas e situação atual.</p></div><div class="actions"><span class="read-only-chip">● MONITORAMENTO</span></div></div><div class="panel"><div class="panel-top"><h2><span class="slashes">//</span> <span id="accountCount">0 contas</span></h2><input id="accountFilter" class="search" placeholder="Buscar conta ou Trainer ID" type="search" autocomplete="off"></div><div id="accountsList" class="account-table"></div></div><div class="hint"></div></section>
+    <section id="view-runs" class="view"><div class="section-head"><div><span class="section-kicker">// AUDITORIA DE DAILIES</span><h1>Histórico</h1><p>Execuções e resultados por conta.</p></div><div class="actions"><button class="btn btn-outline" id="refreshHistory">↻ Atualizar</button><button class="btn btn-danger" id="clearHistory">Limpar histórico e logs</button></div></div><div class="runs-grid"><div id="jobList" class="panel job-list"></div><div id="jobDetails" class="panel job-details"></div></div></section>
+    <section id="view-logs" class="view"><div class="section-head"><div><span class="section-kicker">// DEBUG</span><h1>Logs</h1><p>Registros da execução selecionada.</p></div><div class="actions"><button class="btn btn-outline" data-goto="runs">Escolher execução ↗</button><button class="btn btn-danger" id="clearLogs">Limpar histórico e logs</button></div></div><div class="panel"><pre id="logOutput" class="log">Nenhum log nesta execução.</pre></div></section>
+    <section id="view-settings" class="view"><div class="section-head"><div><span class="section-kicker">// ESTADO DO SISTEMA</span><h1>Sistema</h1><p>Estado do processamento e sincronização.</p></div></div><div class="panel settings"><div class="setting-row"><div><strong>Execução diária</strong><small>Status do processamento.</small></div><b id="writeSetting">—</b></div><div class="setting-row"><div><strong>Agendamento</strong><small>Próximo ciclo às 12:00.</small></div><b id="scheduleSetting">—</b></div><div class="setting-row"><div><strong>Atividades</strong><small>Rotas disponíveis.</small></div><b id="routesSetting">—</b></div><div class="setting-row"><div><strong>Conexão</strong><small>Estado da conexão.</small></div><b id="steamSetting">—</b></div><div class="setting-row"><div><strong>Versão</strong><small>Versão em uso.</small></div><b id="versionSetting">—</b></div></div></section>
+  </main><div id="toast" role="status" aria-live="polite"></div>
+</div>
+<section id="authScreen" class="auth-screen">
+  <form id="authForm" class="auth-card">
+    <img src="%BASE_URL%assets/knight-mark.png" alt="" width="64" height="68">
+    <h1>OGURI<span> CRAP</span></h1>
+    <p>Acesso privado</p>
+    <label for="authEmail">E-mail</label>
+    <input id="authEmail" type="email" required autocomplete="username" placeholder="seu@email.com">
+    <label for="authPassword">Senha</label>
+    <input id="authPassword" type="password" required autocomplete="current-password" placeholder="••••••••">
+    <button id="authSubmit" type="submit">Entrar</button>
+    <small id="authError" role="alert"></small>
+  </form>
+</section>
+</body></html>

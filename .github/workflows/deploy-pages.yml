@@ -1,0 +1,45 @@
+name: Deploy OGURI Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    env:
+      OGURI_WEB_BASE: /${{ github.event.repository.name }}/
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar configuração pública
+        run: |
+          test -n "$VITE_SUPABASE_URL" || (echo 'Defina VITE_SUPABASE_URL em Variables' && exit 1)
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || (echo 'Defina VITE_SUPABASE_PUBLISHABLE_KEY em Variables' && exit 1)
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Gerar site
+        run: npm run build
+      - name: Preparar Pages
+        uses: actions/configure-pages@v5
+      - name: Enviar artefatos
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+      - name: Publicar
+        id: deploy
+        uses: actions/deploy-pages@v4
