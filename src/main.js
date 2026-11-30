@@ -53,23 +53,26 @@ function renderOverview(){
  document.querySelector('.auto-status')?.classList.toggle('blocked', !state.scheduler.enabled||issues.length>0);
  const cycle=state.scheduler.cycleStatus;
  const queuedFactory=factoryRuns.find(j=>['pending','running'].includes(j.status));
- const runText=job?.status==='running'?'Processamento automático':
+ const runText=job?.status==='paused'||cycle==='paused'?'Dailies pausadas · Factory prioritário':
+   queuedFactory?.status==='pending'&&job?.status==='running'?'Concluindo a conta atual · Factory será o próximo':
+   job?.status==='running'?'Processamento automático':
    !state.scheduler.enabled?'Agendador desativado no worker':
-   queuedFactory?.status==='running'?'Factory em execução · dailies protegidas':
-   queuedFactory?.status==='pending'?'Factory na fila · dailies protegidas':
-   cycle==='uncertain'?'Ciclo anterior sem confirmação · execução protegida':
+   queuedFactory?.status==='running'?'Factory em execução · dailies aguardando retomada':
+   queuedFactory?.status==='pending'?'Factory na fila · concluindo a conta atual':
+   cycle==='uncertain'?'Histórico incompleto · revalidação pelo jogo':
    job?(['done','partial','skipped'].includes(cycle)?'Ciclo registrado · aguardando reset':'Aguardando próximo ciclo'):
    ['done','partial','skipped'].includes(cycle)?'Ciclo já executado · aguardando reset':'Aguardando ciclo automático';
  $('#runStatus').textContent=runText;
- $('#jobLabel').textContent=String(job?.status||(cycle==='uncertain'?'Protegido':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
+ $('#jobLabel').textContent=String(job?.status||(cycle==='uncertain'?'Revalidando':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
  const phase=Number(job?.progress?.percent||0);const percent=total?Math.min(100,Math.round(((processed+(state.running?phase/100:0))/total)*100)):0;
  const historyUnknown=cycle==='uncertain'&&!job;
  $('#progressBar').style.width=`${historyUnknown?0:percent}%`;$('#progressPercent').textContent=historyUnknown?'—':`${percent}%`;
- const idleNote=cycle==='uncertain'?'Histórico anterior indisponível: o progresso não foi zerado no jogo. As dailies ficam protegidas contra repetição até o próximo reset (12h, São Paulo). O Factory é independente.':
+ const idleNote=cycle==='uncertain'?'Histórico anterior indisponível. O worker vai conferir as missões e recursos de cada conta antes de agir.':
+   job?.status==='paused'||cycle==='paused'?'Dailies pausadas após finalizar a conta atual. Factory tem prioridade; o mesmo job continua depois.':
    queuedFactory?.status==='pending'?`Factory: lote de ${queuedFactory.count} contas aguardando processamento.`:
    queuedFactory?.status==='running'?`Factory: ${queuedFactory.processed_count}/${queuedFactory.count} contas processadas.`:
    ['done','partial','skipped'].includes(cycle)?'Ciclo do dia registrado. Próximo reset às 12h.':'Aguardando execução';
- $('#progressPhase').textContent=job?.progress?.phase||idleNote;
+ $('#progressPhase').textContent=job?.status==='paused'?'Dailies pausadas · aguardando Factory':job?.progress?.phase||idleNote;
  $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${safe(a.phase||'Aguardando')}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):`<p class="empty">${safe(idleNote)}</p>`;
  const health=$('#health');health.textContent=(state.readiness.readyForDailies?'● Processamento disponível':'● Aguardando processamento');health.classList.toggle('good',!!state.readiness.readyForDailies);
  const history=state.jobs.flatMap(j=>(j.accounts||[]).filter(a=>terminal(a.status)).map(a=>({j,a}))).slice(0,5);
