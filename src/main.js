@@ -51,12 +51,25 @@ function renderOverview(){
  guard.innerHTML=issues.length?`<strong>Worker aguardando configuração:</strong>${issues.map(x=>`<span>${safe(x)}</span>`).join('')}`:'';
  $('#nextReset').textContent=`RESET DIÁRIO · ${state.scheduler.resetTime||'12:00'} · SÃO PAULO`;
  document.querySelector('.auto-status')?.classList.toggle('blocked', !state.scheduler.enabled||issues.length>0);
- $('#runStatus').textContent=job?.status==='running'?'Processamento automático':job?'Aguardando próximo reset':'Aguardando ciclo automático';
- $('#jobLabel').textContent=String(job?.status||'Inativo').toUpperCase();
+ const cycle=state.scheduler.cycleStatus;
+ const queuedFactory=factoryRuns.find(j=>['pending','running'].includes(j.status));
+ const runText=job?.status==='running'?'Processamento automático':
+   !state.scheduler.enabled?'Agendador desativado no worker':
+   cycle==='uncertain'?'Ciclo anterior sem confirmação · execução protegida':
+   queuedFactory?.status==='running'?'Factory em execução · dailies aguardando':
+   queuedFactory?.status==='pending'?'Factory na fila · aguardando worker':
+   job?(['done','partial','skipped'].includes(cycle)?'Ciclo registrado · aguardando reset':'Aguardando próximo ciclo'):
+   ['done','partial','skipped'].includes(cycle)?'Ciclo já executado · aguardando reset':'Aguardando ciclo automático';
+ $('#runStatus').textContent=runText;
+ $('#jobLabel').textContent=String(job?.status||(cycle==='uncertain'?'Protegido':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
  const phase=Number(job?.progress?.percent||0);const percent=total?Math.min(100,Math.round(((processed+(state.running?phase/100:0))/total)*100)):0;
  $('#progressBar').style.width=`${percent}%`;$('#progressPercent').textContent=`${percent}%`;
- $('#progressPhase').textContent=job?.progress?.phase||'Aguardando execução';
- $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${safe(a.phase||'Aguardando')}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):'<p class="empty">Aguardando o motor autônomo iniciar as contas do ciclo.</p>';
+ const idleNote=cycle==='uncertain'?'O worker não conseguiu recuperar o histórico anterior. Reexecução automática bloqueada para evitar duplicar ações.':
+   queuedFactory?.status==='pending'?`Factory: lote de ${queuedFactory.count} contas aguardando processamento.`:
+   queuedFactory?.status==='running'?`Factory: ${queuedFactory.processed_count}/${queuedFactory.count} contas processadas.`:
+   ['done','partial','skipped'].includes(cycle)?'Ciclo do dia registrado. Próximo reset às 12h.':'Aguardando execução';
+ $('#progressPhase').textContent=job?.progress?.phase||idleNote;
+ $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${safe(a.phase||'Aguardando')}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):`<p class="empty">${safe(idleNote)}</p>`;
  const health=$('#health');health.textContent=(state.readiness.readyForDailies?'● Processamento disponível':'● Aguardando processamento');health.classList.toggle('good',!!state.readiness.readyForDailies);
  const history=state.jobs.flatMap(j=>(j.accounts||[]).filter(a=>terminal(a.status)).map(a=>({j,a}))).slice(0,5);
  $('#miniHistory').innerHTML=history.length?history.map(({j,a})=>{
@@ -108,7 +121,7 @@ async function verifyOwner(user){
 }
 async function activateSession(session){
   if(!session?.user){showLogin();return;}
-  try{await verifyOwner(session.user);account=session.user;showApp();await refresh();}
+  try{await verifyOwner(session.user);account=session.user;showApp();await refresh();await refreshFactory();}
   catch(e){await db.auth.signOut();showLogin(e.message||'Acesso indisponível.');}
 }
 async function refresh(){
@@ -244,7 +257,8 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{button.disabled=false;}
 });
 setInterval(()=>$('#clock').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),1000);
-setInterval(()=>{if(account){refresh();if(state.view==='factory')refreshFactory();}},12000);
+let lastFactoryRefresh=0;
+setInterval(()=>{if(account){refresh();if(state.view==='factory'||Date.now()-lastFactoryRefresh>30000){lastFactoryRefresh=Date.now();refreshFactory();}}},12000);
 window.addEventListener('focus',()=>{if(account)refresh();});
 if(!db)showLogin('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no GitHub Pages.');
 else {
