@@ -55,16 +55,17 @@ function renderOverview(){
  const queuedFactory=factoryRuns.find(j=>['pending','running'].includes(j.status));
  const runText=job?.status==='running'?'Processamento automático':
    !state.scheduler.enabled?'Agendador desativado no worker':
+   queuedFactory?.status==='running'?'Factory em execução · dailies protegidas':
+   queuedFactory?.status==='pending'?'Factory na fila · dailies protegidas':
    cycle==='uncertain'?'Ciclo anterior sem confirmação · execução protegida':
-   queuedFactory?.status==='running'?'Factory em execução · dailies aguardando':
-   queuedFactory?.status==='pending'?'Factory na fila · aguardando worker':
    job?(['done','partial','skipped'].includes(cycle)?'Ciclo registrado · aguardando reset':'Aguardando próximo ciclo'):
    ['done','partial','skipped'].includes(cycle)?'Ciclo já executado · aguardando reset':'Aguardando ciclo automático';
  $('#runStatus').textContent=runText;
  $('#jobLabel').textContent=String(job?.status||(cycle==='uncertain'?'Protegido':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
  const phase=Number(job?.progress?.percent||0);const percent=total?Math.min(100,Math.round(((processed+(state.running?phase/100:0))/total)*100)):0;
- $('#progressBar').style.width=`${percent}%`;$('#progressPercent').textContent=`${percent}%`;
- const idleNote=cycle==='uncertain'?'O worker não conseguiu recuperar o histórico anterior. Reexecução automática bloqueada para evitar duplicar ações.':
+ const historyUnknown=cycle==='uncertain'&&!job;
+ $('#progressBar').style.width=`${historyUnknown?0:percent}%`;$('#progressPercent').textContent=historyUnknown?'—':`${percent}%`;
+ const idleNote=cycle==='uncertain'?'Histórico anterior indisponível: o progresso não foi zerado no jogo. As dailies ficam protegidas contra repetição até o próximo reset (12h, São Paulo). O Factory é independente.':
    queuedFactory?.status==='pending'?`Factory: lote de ${queuedFactory.count} contas aguardando processamento.`:
    queuedFactory?.status==='running'?`Factory: ${queuedFactory.processed_count}/${queuedFactory.count} contas processadas.`:
    ['done','partial','skipped'].includes(cycle)?'Ciclo do dia registrado. Próximo reset às 12h.':'Aguardando execução';
