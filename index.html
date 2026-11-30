@@ -7,6 +7,7 @@
     <nav class="tabs" aria-label="Navegação principal">
       <button class="nav active" data-view="overview"><span class="nav-icon">▣</span>Painel</button>
       <button class="nav" data-view="accounts"><span class="nav-icon">♙</span>Contas</button>
+      <button class="nav" data-view="factory"><span class="nav-icon">⚒</span>Factory</button>
       <button class="nav" data-view="runs"><span class="nav-icon">◷</span>Histórico</button>
       <button class="nav" data-view="logs"><span class="nav-icon">≡</span>Logs</button>
       <button class="nav" data-view="settings"><span class="nav-icon">⚙</span>Ajustes</button>
@@ -28,6 +29,31 @@
       <div class="footer-bar"><span id="health" class="footer-status">Aguardando sincronização…</span><span id="clock"></span></div>
     </section>
     <section id="view-accounts" class="view"><div class="section-head"><div><span class="section-kicker">// CONTAS</span><h1>Contas</h1><p>Contas ativas e situação atual.</p></div><div class="actions"><span class="read-only-chip">● MONITORAMENTO</span></div></div><div class="panel"><div class="panel-top"><h2><span class="slashes">//</span> <span id="accountCount">0 contas</span></h2><input id="accountFilter" class="search" placeholder="Buscar conta ou Trainer ID" type="search" autocomplete="off"></div><div id="accountsList" class="account-table"></div></div><div class="hint"></div></section>
+    <section id="view-factory" class="view">
+      <div class="section-head"><div><span class="section-kicker">// PRODUÇÃO DE CONTAS</span><h1>Oguri Factory</h1><p>Criação controlada de contas pelo worker no Northflank, com gravação automática no cofre criptografado do Supabase.</p></div><div class="actions"><span class="read-only-chip">● PROPRIETÁRIO</span></div></div>
+      <div class="factory-grid">
+        <section class="panel factory-config"><div class="panel-top"><h2><span class="slashes">//</span> Novo lote</h2><span class="pill">SOB DEMANDA</span></div>
+          <form id="factoryForm" autocomplete="off">
+            <div class="factory-fields"><label>Prefixo personalizado <input id="factoryPrefix" name="prefix" type="text" minlength="1" maxlength="15" value="NotsuriYS" spellcheck="false" placeholder="Digite o nome que quiser" required><small id="factoryPrefixLimit" class="factory-prefix-limit">Máximo de 15 caracteres no nome final</small></label>
+            <label>Índice inicial <input id="factoryStart" name="start" type="number" min="0" max="999999" step="1" value="100" required></label>
+            <label>Quantidade <input id="factoryCount" name="count" type="number" min="1" max="1000" step="1" value="5" required></label></div>
+            <div class="factory-preview"><small>PRÉVIA DOS NOMES · ATÉ 1.000 POR LOTE</small><div id="factoryPreview">—</div><p id="factoryValidation" class="factory-validation"></p></div>
+            <div class="factory-note">O Factory usa sua sessão Steam do cofre e a senha padrão de Data Link já cadastrada. Pode desvincular o slot Steam da conta atual para cadastrar outra. Contas já existentes são ignoradas; uma conta incompleta interrompe o lote. <b>O lote é iniciado somente após sua confirmação.</b></div>
+            <label class="factory-confirm"><input id="factoryAck" type="checkbox" required> Estou ciente da criação e desvinculação temporária do slot Steam.</label>
+            <button id="factoryStartButton" class="btn factory-go" type="submit">＋ Iniciar Factory</button>
+          </form>
+        </section>
+        <section class="panel factory-state"><div class="panel-top"><h2><span class="slashes">//</span> Estado do Factory</h2><span id="factoryCurrentBadge" class="badge">AGUARDANDO</span></div>
+          <div class="factory-metrics"><div><small>CRIADAS</small><strong id="factoryCreated">0</strong></div><div><small>IGNORADAS</small><strong id="factorySkipped">0</strong></div><div><small>PROCESSADAS</small><strong id="factoryProcessed">0/0</strong></div></div>
+          <div class="factory-now" id="factoryNow">Nenhum lote iniciado.</div>
+          <div class="progress factory-progress"><div id="factoryProgressBar"></div></div>
+          <div class="factory-phase" id="factoryPhase">Aguardando comando do proprietário</div>
+          <pre id="factoryEvents" class="factory-events">Nenhum evento.</pre>
+          <p class="factory-safety">Sem execução simultânea com as dailies. Em caso de falha, o Factory interrompe o lote; não faz novas tentativas cegas de cadastro.</p>
+        </section>
+      </div>
+      <section class="panel factory-history"><div class="panel-top"><h2><span class="slashes">//</span> Lotes recentes</h2><button id="factoryRefresh" class="plain-btn" type="button">↻ Atualizar</button></div><div id="factoryJobList" class="factory-list"><p class="empty">Sem lotes.</p></div></section>
+    </section>
     <section id="view-runs" class="view"><div class="section-head"><div><span class="section-kicker">// AUDITORIA DE DAILIES</span><h1>Histórico</h1><p>Execuções e resultados por conta.</p></div><div class="actions"><button class="btn btn-outline" id="refreshHistory">↻ Atualizar</button><button class="btn btn-danger" id="clearHistory">Limpar histórico e logs</button></div></div><div class="runs-grid"><div id="jobList" class="panel job-list"></div><div id="jobDetails" class="panel job-details"></div></div></section>
     <section id="view-logs" class="view"><div class="section-head"><div><span class="section-kicker">// DEBUG</span><h1>Logs</h1><p>Registros da execução selecionada.</p></div><div class="actions"><button class="btn btn-outline" data-goto="runs">Escolher execução ↗</button><button class="btn btn-danger" id="clearLogs">Limpar histórico e logs</button></div></div><div class="panel"><pre id="logOutput" class="log">Nenhum log nesta execução.</pre></div></section>
     <section id="view-settings" class="view"><div class="section-head"><div><span class="section-kicker">// ESTADO DO SISTEMA</span><h1>Sistema</h1><p>Estado do processamento e sincronização.</p></div></div><div class="panel settings"><div class="setting-row"><div><strong>Execução diária</strong><small>Status do processamento.</small></div><b id="writeSetting">—</b></div><div class="setting-row"><div><strong>Agendamento</strong><small>Próximo ciclo às 12:00.</small></div><b id="scheduleSetting">—</b></div><div class="setting-row"><div><strong>Atividades</strong><small>Rotas disponíveis.</small></div><b id="routesSetting">—</b></div><div class="setting-row"><div><strong>Conexão</strong><small>Estado da conexão.</small></div><b id="steamSetting">—</b></div><div class="setting-row"><div><strong>Versão</strong><small>Versão em uso.</small></div><b id="versionSetting">—</b></div></div></section>

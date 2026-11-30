@@ -11,6 +11,7 @@ const safe = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 const preview=false;
 const state={accounts:[],meta:{},jobs:[],last:null,running:null,readiness:{},server:{},carats:{totalEarned:0,ratePerMinute:0},scheduler:{},selected:null,view:'overview'};
 let toastTimeout=null,caratTarget=0,caratVisible=null,caratTimer=null,account=null,latestHeartbeat=null,loading=false;
+let factoryRuns=[],factoryAvailable=false,factoryBusy=false,factoryStartChanged=false;
 function toast(message){const node=$('#toast');node.textContent=String(message);node.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>node.classList.remove('show'),5000);}
 const fmtTime=d=>d?new Date(d).toLocaleString('pt-BR'):'—';
 const shortTime=d=>d?new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -37,7 +38,7 @@ function setCarats(data,first=false){
    if(caratVisible%3===0){const icon=$('#caratIcon');icon.classList.remove('bounce');void icon.offsetWidth;icon.classList.add('bounce');}
  },26);
 }
-function view(name){state.view=name;$$('.view').forEach(e=>e.classList.toggle('visible',e.id===`view-${name}`));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===name));if(name==='runs'||name==='logs')renderHistory();window.scrollTo?.({top:0,behavior:'instant'});}
+function view(name){state.view=name;$$('.view').forEach(e=>e.classList.toggle('visible',e.id===`view-${name}`));$$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===name));if(name==='runs'||name==='logs')renderHistory();if(name==='factory')void refreshFactory();window.scrollTo?.({top:0,behavior:'instant'});}
 function renderOverview(){
  const job=current(),accounts=job?.accounts||[],total=job?.progress?.total || state.accounts.filter(a=>a.enabled).length;
  const completed=accounts.filter(a=>a.status==='done').length,problem=accounts.filter(a=>['failed','partial','interrupted'].includes(a.status)).length,processed=accounts.filter(a=>terminal(a.status)).length;
@@ -81,7 +82,7 @@ function renderSettings(){
  $('#steamSetting').textContent=state.readiness.hasSteam?'Token Steam configurado':'Token ausente';
  const v=state.readiness.clientVersions||{};$('#versionSetting').textContent=`APP ${v.appVersion||'?'} / RES ${v.resourceVersion||'?'} (${v.source||'não confirmada'})`;
 }
-function render(){renderOverview();renderAccounts();renderHistory();renderSettings();}
+function render(){renderOverview();renderAccounts();renderHistory();renderSettings();renderFactory();}
 function applyOverview(b){state.accounts=b.accounts||[];state.meta=b.accountMeta||{};state.jobs=b.jobs?.jobs||[];state.running=b.jobs?.running||null;state.last=b.jobs?.last||null;state.readiness=b.readiness||{};state.server=b.server||{};state.scheduler=b.scheduler||{};setCarats(b.carats||state.carats,caratVisible===null);render();}
 
 function connectionStatus(online,message){
@@ -124,6 +125,90 @@ async function refresh(){
   }catch(e){connectionStatus(false,'Sem conexão');}
   finally{loading=false;}
 }
+function factoryFormatStatus(status){return ({pending:'Na fila',running:'Executando',done:'Concluído',failed:'Falhou',interrupted:'Interrompido'})[status]||status||'Aguardando';}
+const FACTORY_BATCH_LIMIT=1000,FACTORY_MAX_INDEX=999999,FACTORY_NAME_LIMIT=15;
+const factoryChars=s=>Array.from(s).length;
+function factoryNames(){
+ const prefix=$('#factoryPrefix').value.trim().normalize('NFC');
+ const start=Number($('#factoryStart').value),count=Number($('#factoryCount').value);
+ if(!Number.isInteger(count)||count<1||count>FACTORY_BATCH_LIMIT)
+   return {error:'Escolha de 1 a 1.000 contas por lote.'};
+ if(!Number.isInteger(start)||start<0||start>FACTORY_MAX_INDEX||start+count-1>FACTORY_MAX_INDEX)
+   return {error:'Índice inicial/final deve estar entre 0 e 999.999.'};
+ const suffixWidth=Math.max(2,String(count).length,String(start+count-1).length);
+ const maxPrefixLength=FACTORY_NAME_LIMIT-suffixWidth;
+ if(!/^[\p{L}\p{N} _-]+$/u.test(prefix)||/ {2,}/.test(prefix))
+   return {error:'Use letras, números, espaço simples, hífen ou _ no prefixo.' ,suffixWidth,maxPrefixLength};
+ if(factoryChars(prefix)>maxPrefixLength)
+   return {error:`Prefixo longo: máximo de ${maxPrefixLength} caracteres com ${suffixWidth} dígitos reservados.`,suffixWidth,maxPrefixLength};
+ const names=Array.from({length:count},(_,n)=>prefix+String(start+n).padStart(suffixWidth,'0'));
+ return {names,prefix,start,count,suffixWidth,maxPrefixLength};
+}
+function previewFactory(){
+ const plan=factoryNames();
+ const start=Number($('#factoryStart').value),count=Number($('#factoryCount').value);
+ const suffixWidth=Number.isInteger(start)&&start>=0&&Number.isInteger(count)&&count>=1
+   ?Math.max(2,String(count).length,String(start+count-1).length):2;
+ const maxPrefixLength=Math.max(0,FACTORY_NAME_LIMIT-suffixWidth);
+ $('#factoryPrefixLimit').textContent=`Prefixo: até ${maxPrefixLength} caracteres · números: ${suffixWidth} dígitos · nome final: até 15`;
+ $('#factoryPrefix').maxLength=15;
+ $('#factoryPreview').textContent=plan.error?'—':plan.names.length>5
+   ?`${plan.names.slice(0,3).join('  ·  ')}  …  ${plan.names.at(-1)}`:plan.names.join('  ·  ');
+ const validation=$('#factoryValidation');
+ validation.textContent=plan.error||`${plan.count.toLocaleString('pt-BR')} nome(s), de ${plan.names[0]} até ${plan.names.at(-1)}.`;
+ validation.classList.toggle('valid',!plan.error);
+ $('#factoryStartButton').disabled=!!plan.error||factoryBusy;
+}
+
+function autoFactoryIndex(){
+ if(factoryStartChanged)return;
+ const prefix=$('#factoryPrefix').value.trim(),lower=prefix.toLowerCase();
+ const indexes=state.accounts.map(a=>String(a.label||''))
+   .filter(label=>label.toLowerCase().startsWith(lower)).map(label=>label.slice(prefix.length))
+   .filter(s=>/^\d+$/.test(s)).map(Number);
+ if(indexes.length)$('#factoryStart').value=String(Math.max(...indexes)+1);
+}
+function renderFactory(){
+ const current=factoryRuns[0];
+ factoryBusy=factoryRuns.some(j=>['pending','running'].includes(j.status));
+ if(!factoryStartChanged)autoFactoryIndex();
+ previewFactory();
+ const flag=$('#factoryCurrentBadge');flag.textContent=factoryFormatStatus(current?.status).toUpperCase();
+ flag.className=`badge ${current?.status==='done'?'done':current?.status==='failed'?'failed':current?.status==='running'?'running':''}`;
+ $('#factoryCreated').textContent=Number(current?.created_count||0).toLocaleString('pt-BR');
+ $('#factorySkipped').textContent=Number(current?.skipped_count||0).toLocaleString('pt-BR');
+ const processed=Number(current?.processed_count||0),total=Number(current?.count||0);
+ $('#factoryProcessed').textContent=`${processed}/${total}`;
+ $('#factoryProgressBar').style.width=`${total?Math.round(processed/total*100):0}%`;
+ $('#factoryNow').textContent=current?.last_label|| (current?.status==='pending'?'Lote aguardando worker':'Nenhum lote iniciado.');
+ $('#factoryPhase').textContent=current?.last_error||current?.phase||'Aguardando comando do proprietário';
+ $('#factoryEvents').textContent=Array.isArray(current?.events)&&current.events.length?current.events.slice(-20).map(e=>`[${shortTime(e.at)}] ${e.text}`).join('\n'):'Nenhum evento.';
+ $('#factoryJobList').innerHTML=factoryRuns.length?factoryRuns.map(j=>`<div class="factory-job"><div><strong>${safe(j.prefix)}${safe(String(j.start_index).padStart(Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length),'0'))}–${safe(j.prefix)}${safe(String(j.start_index+j.count-1).padStart(Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length),'0'))}</strong><small>${safe(fmtTime(j.created_at))} · ${safe(j.created_count)} criada(s) · ${safe(j.skipped_count)} ignorada(s)</small></div><span class="badge ${safe(j.status)}">${safe(factoryFormatStatus(j.status))}</span></div>`).join(''):'<p class="empty">Nenhum lote registrado.</p>';
+}
+async function refreshFactory(){
+ if(!account||!db)return;
+ const {data,error}=await db.from('oguri_factory_jobs').select('id,owner_id,prefix,start_index,count,status,processed_count,created_count,skipped_count,phase,last_label,last_error,events,created_at,started_at,completed_at').order('created_at',{ascending:false}).limit(15);
+ if(error){if(state.view==='factory')toast('Factory: execute a migração SQL no Supabase antes de usar esta aba.');factoryAvailable=false;return;}
+ factoryRuns=data||[];factoryAvailable=true;renderFactory();
+}
+async function startFactory(event){
+ event.preventDefault();
+ if(!account||!db||factoryBusy)return;
+ const plan=factoryNames();
+ if(plan.error)return toast(plan.error);
+ if(!$('#factoryAck').checked)return toast('Confirme a operação antes de iniciar.');
+ const message=`Iniciar Factory para ${plan.count} conta(s) (${plan.names[0]} até ${plan.names.at(-1)})? O processo pode desvincular o slot Steam atual e será interrompido no primeiro erro.`;
+ if(!confirm(message))return;
+ const button=$('#factoryStartButton');button.disabled=true;
+ try{
+   const {error}=await db.from('oguri_factory_jobs').insert({owner_id:account.id,prefix:plan.prefix,start_index:plan.start,count:plan.count});
+   if(error)throw error;
+   $('#factoryAck').checked=false;
+   toast('Lote criado. O Northflank iniciará quando não houver dailies em andamento.');
+   await refreshFactory();
+ }catch(e){toast('Não foi possível criar lote: '+String(e.message||e).slice(0,140));}
+ finally{previewFactory();}
+}
 async function clearHistory(){
   if(!account||!confirm('Limpar histórico e logs do worker? O total de Carats será preservado.'))return;
   const {error}=await db.from('oguri_panel_commands').insert({owner_id:account.id,kind:'clear_history'});
@@ -137,6 +222,11 @@ $('#clearHistoryMini').addEventListener('click',clearHistory);
 $('#clearHistory').addEventListener('click',clearHistory);
 $('#clearLogs').addEventListener('click',clearHistory);
 $('#accountFilter').addEventListener('input',renderAccounts);
+$('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});
+$('#factoryCount').addEventListener('input',previewFactory);
+$('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
+$('#factoryForm').addEventListener('submit',startFactory);
+$('#factoryRefresh').addEventListener('click',refreshFactory);
 $('#refreshHistory').addEventListener('click',refresh);
 $('#jobList').addEventListener('click',e=>{const id=e.target.closest('[data-job]')?.dataset.job;if(id){state.selected=id;renderHistory();}});
 $('#logout').addEventListener('click',async()=>{if(db)await db.auth.signOut();showLogin();});
@@ -154,7 +244,7 @@ $('#authForm').addEventListener('submit',async e=>{
   finally{button.disabled=false;}
 });
 setInterval(()=>$('#clock').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),1000);
-setInterval(()=>{if(account)refresh();},12000);
+setInterval(()=>{if(account){refresh();if(state.view==='factory')refreshFactory();}},12000);
 window.addEventListener('focus',()=>{if(account)refresh();});
 if(!db)showLogin('Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY no GitHub Pages.');
 else {
