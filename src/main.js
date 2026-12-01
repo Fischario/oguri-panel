@@ -31,6 +31,7 @@ const preview=false;
 const state={accounts:[],meta:{},jobs:[],last:null,running:null,readiness:{},server:{},carats:{totalEarned:0,ratePerMinute:0},scheduler:{},selected:null,view:'overview'};
 let toastTimeout=null,caratTarget=0,caratVisible=null,caratTimer=null,account=null,latestHeartbeat=null,loading=false;
 let factoryRuns=[],factoryAvailable=false,factoryBusy=false,factoryStartChanged=false;
+let restartBusy=false,restartQueued=false,restartCommandError=false;
 function toast(message){const node=$('#toast');node.textContent=friendlyMessage(message);node.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>node.classList.remove('show'),5000);}
 const fmtTime=d=>d?new Date(d).toLocaleString('pt-BR'):'—';
 const shortTime=d=>d?new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -76,9 +77,22 @@ function renderOverview(){
  $('#countGood').textContent=completed.toLocaleString('pt-BR');
  $('#countProcessed').textContent=total?`${processed}/${total}`:processed;
  $('#countFailed').textContent=problem.toLocaleString('pt-BR');
- // Monitor-only: execution is controlled by the local worker, not by browser clicks.
+ // Manual restart is queued for the current cycle; never claims instant completion.
  const issues=state.readiness.blockedReasons||[],guard=$('#runGuard');
  const schedulerState=state.scheduler.state||'ready';
+ const restartPending=!!state.scheduler.restartPending;
+ const restartWaiting=restartQueued||restartPending;
+ const restartButton=$('#restartDailies');
+ restartButton.disabled=restartBusy||restartWaiting||!state.scheduler.enabled;
+ $('#restartButtonLabel').textContent=restartBusy?'Enviando…':restartWaiting?'Solicitado':'Reiniciar';
+ restartButton.classList.toggle('requested',restartWaiting);
+ $('#restartHint').textContent=restartPending?
+   (schedulerState==='restart-stopping'?'Encerrando a etapa atual antes de retomar, sem repetir tarefas já concluídas.':
+    schedulerState==='restart-blocked'?'Reinício solicitado. Aguardando liberação para continuar.':
+      'Reinício solicitado. Preparando a nova tentativa.'):
+   restartQueued?'Pedido enviado. Aguardando confirmação da rotina.':
+   state.scheduler.restartError?friendlyMessage(state.scheduler.restartError):
+   restartCommandError?'Não foi possível confirmar o pedido. Tente novamente.':'';
  const schedulerReason=friendlyMessage(state.scheduler.reason||'', 'Aguardando o próximo ciclo.');
  const nextAttempt=state.scheduler.nextRetryAt?`Próxima tentativa: ${fmtTime(state.scheduler.nextRetryAt)}`:'';
  const factoryRecovery=state.readiness.factoryRecovery||{},factoryBlocked=factoryRecovery.status==='failed';
@@ -91,7 +105,7 @@ function renderOverview(){
  const cycle=state.scheduler.cycleStatus;
  const queuedFactory=factoryRuns.find(j=>['pending','running'].includes(j.status));
  const factoryPaused=factoryIsPaused(queuedFactory);
- const runText=factoryBlocked?`Factory bloqueado · ${factoryRecovery.label||'conta provisória'}`:
+ const runText=restartWaiting?'Reinício das dailies solicitado':factoryBlocked?`Factory bloqueado · ${factoryRecovery.label||'conta provisória'}`:
    factoryRecovery.status==='recovering'?`Recuperando ${factoryRecovery.label||'conta provisória'}`:
    job?.status==='paused'||cycle==='paused'?'Dailies pausadas · Factory prioritário':
    queuedFactory?.status==='pending'&&job?.status==='running'?'Dailies em execução · Factory aguardando':
@@ -108,7 +122,7 @@ function renderOverview(){
    job?(['done','partial','skipped'].includes(cycle)?'Ciclo registrado · aguardando reset':'Aguardando próximo ciclo'):
    ['done','partial','skipped'].includes(cycle)?'Ciclo já executado · aguardando reset':'Aguardando ciclo automático';
  $('#runStatus').textContent=runText;
- $('#jobLabel').textContent=String(job?.status||(cycle==='uncertain'?'Revalidando':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
+ $('#jobLabel').textContent=restartWaiting?'REINICIANDO':String(job?.status||(cycle==='uncertain'?'Revalidando':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
  const phase=Number(job?.progress?.percent||0);const percent=total?Math.min(100,Math.round(((processed+(state.running?phase/100:0))/total)*100)):0;
  const historyUnknown=cycle==='uncertain'&&!job;
  $('#progressBar').style.width=`${historyUnknown?0:percent}%`;$('#progressPercent').textContent=historyUnknown?'—':`${percent}%`;
@@ -122,12 +136,12 @@ function renderOverview(){
    ['done','partial','skipped'].includes(cycle)?'Ciclo do dia registrado. Próximo reset às 12h.':
    state.scheduler.reason?[schedulerReason,nextAttempt].filter(Boolean).join(' · '):'Aguardando o próximo ciclo automático';
  const runError=job?.status==='failed'?friendlyMessage(job.error||'A execução foi interrompida.'):'';
- $('#progressPhase').textContent=runError?`Lote interrompido após ${processed}/${total} conta(s) · ${runError}${nextAttempt?` · ${nextAttempt}`:''}`:
+ $('#progressPhase').textContent=restartWaiting?$('#restartHint').textContent:runError?`Lote interrompido após ${processed}/${total} conta(s) · ${runError}${nextAttempt?` · ${nextAttempt}`:''}`:
    job?.status==='paused'?'Dailies pausadas · aguardando Factory':
    schedulerState==='blocked'||schedulerState==='cooldown'||schedulerState==='exhausted'?
       [schedulerReason,nextAttempt].filter(Boolean).join(' · ')||idleNote:
       friendlyMessage(job?.progress?.phase||idleNote);
- $('#progressPhase').classList.toggle('phase-error',!!runError);
+ $('#progressPhase').classList.toggle('phase-error',!!runError&&!restartWaiting);
  $('#progressPhase').title=runError;
  $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${friendly(a.phase||'Aguardando')}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):`<p class="empty">${safe(idleNote)}</p>`;
  const health=$('#health');health.textContent=(state.readiness.readyForDailies?'● Tudo pronto para o próximo ciclo':'● Verificando sua rotina');health.classList.toggle('good',!!state.readiness.readyForDailies);
@@ -181,7 +195,7 @@ async function verifyOwner(user){
 }
 async function activateSession(session){
   if(!session?.user){showLogin();return;}
-  try{await verifyOwner(session.user);account=session.user;showApp();await refresh();await refreshFactory();}
+  try{await verifyOwner(session.user);account=session.user;showApp();await refresh();await refreshFactory();await refreshRestartCommand();}
   catch(e){await db.auth.signOut();showLogin(e.message||'Acesso indisponível.');}
 }
 async function refresh(){
@@ -294,6 +308,35 @@ async function startFactory(event){
  }catch(e){toast('Não foi possível iniciar o lote. Tente novamente mais tarde.');}
  finally{previewFactory();}
 }
+// The frontend only sends an owner-authenticated request. The running engine
+// stops at a safe point and preserves already completed/uncertain accounts.
+async function restartDailies(){
+  if(!account||!db||restartBusy||restartQueued||state.scheduler.restartPending||!state.scheduler.enabled)return;
+  restartBusy=true;restartCommandError=false;renderOverview();
+  try{
+    const {error}=await db.from('oguri_panel_commands').insert({owner_id:account.id,kind:'restart_dailies'});
+    if(error)throw error;
+    restartQueued=true;
+    toast('Reinício solicitado. Aguardando a etapa atual terminar com segurança.');
+  }catch(error){
+    restartCommandError=true;
+    toast('Não foi possível solicitar o reinício. Verifique a conexão e tente novamente.');
+  }finally{restartBusy=false;renderOverview();}
+}
+async function refreshRestartCommand(){
+  if(!account||!db)return;
+  try{
+    const {data,error}=await db.from('oguri_panel_commands')
+      .select('id,status,created_at').eq('owner_id',account.id)
+      .eq('kind','restart_dailies').order('created_at',{ascending:false}).limit(1);
+    if(error)throw error;
+    restartQueued=data?.[0]?.status==='pending';
+    if(!restartQueued)restartCommandError=false;
+    renderOverview();
+  }catch{
+    // Keep any locally queued request pending until its result is known.
+  }
+}
 async function clearHistory(){
   if(!account||!confirm('Limpar o histórico e as atividades? Seu total de Carats será mantido.'))return;
   const {error}=await db.from('oguri_panel_commands').insert({owner_id:account.id,kind:'clear_history'});
@@ -304,6 +347,7 @@ $$('.nav').forEach(button=>button.addEventListener('click',()=>view(button.datas
 $$('[data-goto]').forEach(button=>button.addEventListener('click',()=>view(button.dataset.goto)));
 $('#overviewAccounts').addEventListener('click',e=>{if(e.target.matches('.more'))e.target.closest('.account-mini')?.classList.toggle('open');});
 $('#clearHistoryMini').addEventListener('click',clearHistory);
+$('#restartDailies').addEventListener('click',restartDailies);
 $('#clearHistory').addEventListener('click',clearHistory);
 $('#clearLogs').addEventListener('click',clearHistory);
 $('#accountFilter').addEventListener('input',renderAccounts);
@@ -330,8 +374,10 @@ $('#authForm').addEventListener('submit',async e=>{
 });
 setInterval(()=>$('#clock').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),1000);
 let lastFactoryRefresh=0;
-setInterval(()=>{if(account){refresh();if(state.view==='factory'||Date.now()-lastFactoryRefresh>30000){lastFactoryRefresh=Date.now();refreshFactory();}}},12000);
-window.addEventListener('focus',()=>{if(account)refresh();});
+let lastRestartRefresh=0;
+setInterval(()=>{if(account){refresh();if(state.view==='factory'||Date.now()-lastFactoryRefresh>30000){lastFactoryRefresh=Date.now();refreshFactory();}
+ if(Date.now()-lastRestartRefresh>20000){lastRestartRefresh=Date.now();refreshRestartCommand();}}},12000);
+window.addEventListener('focus',()=>{if(account){refresh();refreshRestartCommand();}});
 if(!db)showLogin('O painel está indisponível no momento.');
 else {
   db.auth.onAuthStateChange((event,session)=>{
