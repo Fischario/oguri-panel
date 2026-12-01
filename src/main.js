@@ -34,7 +34,24 @@ const state={accounts:[],meta:{},jobs:[],last:null,running:null,readiness:{},ser
 let toastTimeout=null,caratTarget=0,caratVisible=null,caratTimer=null,account=null,latestHeartbeat=null,loading=false;
 let factoryRuns=[],factoryAvailable=false,factoryBusy=false,factoryStartChanged=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
-const pendingAccountToggles=new Map();
+// The user's choice is not displayed as applied until the worker publishes
+// the updated account state. A pending command survives a page reload, but
+// expires visibly instead of leaving a disabled switch forever.
+const ACCOUNT_PENDING_KEY='oguri-daily-switch-pending-v2';
+function loadAccountTogglePending(){
+ try {
+   const raw=JSON.parse(sessionStorage.getItem(ACCOUNT_PENDING_KEY)||'[]');
+   const cutoff=Date.now()-90000;
+   return new Map((Array.isArray(raw)?raw:[]).filter(([id,v])=>
+     /^\d{6,20}$/.test(String(id)) && typeof v?.desired==='boolean' &&
+     Number(v.at)>cutoff && Number(v.at)<=Date.now()));
+ }catch{return new Map();}
+}
+const pendingAccountToggles=loadAccountTogglePending();
+function persistAccountTogglePending(){
+ try {sessionStorage.setItem(ACCOUNT_PENDING_KEY,JSON.stringify([...pendingAccountToggles]));}catch{}
+}
+
 function toast(message){const node=$('#toast');node.textContent=friendlyMessage(message);node.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>node.classList.remove('show'),5000);}
 const fmtTime=d=>d?new Date(d).toLocaleString('pt-BR'):'—';
 const shortTime=d=>d?new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -127,10 +144,18 @@ function renderAccounts(){
  $('#accountCount').textContent=`${list.length} / ${state.accounts.length} contas`;
  $('#accountsList').innerHTML=list.length?list.map(a=>{
    const pending=pendingAccountToggles.has(String(a.trainer_id));
-   const enabled=pending?pendingAccountToggles.get(String(a.trainer_id)):a.enabled;
-   const available=a.available!==false;
-   return `<div class="account-row account-managed ${enabled?'':'account-disabled'}"><div class="account-top"><div><strong>${safe(a.label)}</strong><br><small class="muted">Trainer ${safe(a.trainer_id)}</small></div><div class="account-actions"><span class="account-state">${!available?'Pendente':pending?'Alterando…':enabled?'Ativa':'Inativa'}</span><label class="account-switch"><input class="account-toggle" type="checkbox" role="switch" data-trainer-id="${safe(a.trainer_id)}" ${enabled?'checked':''} ${pending||!available?'disabled':''} aria-label="${enabled?'Desativar':'Ativar'} ${safe(a.label)}"><span class="account-switch-track" aria-hidden="true"></span></label></div></div></div>`;
+   // The switch always reflects the LAST CONFIRMED state, never an optimistic
+   // local state that disappears on refresh.
+   const enabled=!!a.enabled,available=a.available!==false;
+   return `<div class="account-row account-managed ${enabled?'':'account-disabled'}"><div class="account-top"><div><strong>${safe(a.label)}</strong><br><small class="muted">Trainer ${safe(a.trainer_id)}</small></div><div class="account-actions"><span class="account-state">${!available?'Pendente':pending?'Na fila':enabled?'Ativa':'Inativa'}</span><label class="account-switch"><input class="account-toggle" type="checkbox" role="switch" data-trainer-id="${safe(a.trainer_id)}" ${enabled?'checked':''} ${pending||!available?'disabled':''} aria-label="${enabled?'Desativar':'Ativar'} ${safe(a.label)}"><span class="account-switch-track" aria-hidden="true"></span></label></div></div></div>`;
  }).join(''):'<p class="empty">Nenhuma conta encontrada.</p>';
+}
+function clearExpiredAccountToggles(){
+ let changed=false;
+ for(const [id,entry] of pendingAccountToggles){
+   if(Date.now()-entry.at>90000){pendingAccountToggles.delete(id);changed=true;}
+ }
+ if(changed){persistAccountTogglePending();renderAccounts();}
 }
 async function toggleAccount(event){
  const element=event.target.closest('.account-toggle');
@@ -139,25 +164,21 @@ async function toggleAccount(event){
  const row=state.accounts.find(a=>String(a.trainer_id)===trainerId);
  if(!row||row.available===false||pendingAccountToggles.has(trainerId)){renderAccounts();return;}
  const enabled=element.checked;
- pendingAccountToggles.set(trainerId,enabled);
+ const entry={desired:enabled,at:Date.now()};
+ pendingAccountToggles.set(trainerId,entry);
+ persistAccountTogglePending();
  renderAccounts();
  try{
    const {error}=await db.rpc('oguri_set_account_daily_enabled',{
      p_trainer_id:trainerId,p_enabled:enabled
    });
    if(error)throw error;
-   // Unlock the control if processing is delayed, instead of leaving the
-   // interface indefinitely stuck in "Alterando…" when the worker is offline.
-   setTimeout(()=>{
-     if(pendingAccountToggles.get(trainerId)===enabled){
-       pendingAccountToggles.delete(trainerId);
-       renderAccounts();
-     }
-   },120000);
-   // The authoritative value comes back through the regular monitor snapshot.
+   // The monitor snapshot is authoritative; 'Na fila' is not a claim that
+   // the switch has already changed in the game/worker.
    await refresh();
  }catch(error){
-   pendingAccountToggles.delete(trainerId);
+   if(pendingAccountToggles.get(trainerId)===entry)pendingAccountToggles.delete(trainerId);
+   persistAccountTogglePending();
    console.warn('[OGURI] Falha ao alterar conta:',String(error?.code||error?.message||'').slice(0,110));
    toast('Não foi possível alterar a conta.');
    renderAccounts();
@@ -181,10 +202,12 @@ function renderSettings(){
 }
 function render(){renderOverview();renderAccounts();renderHistory();renderSettings();renderFactory();}
 function applyOverview(b){state.accounts=b.accounts||[];
- for(const [id,desired] of pendingAccountToggles){
+ for(const [id,entry] of pendingAccountToggles){
    const row=state.accounts.find(a=>String(a.trainer_id)===id);
-   if(row && row.enabled===desired)pendingAccountToggles.delete(id);
- }state.meta=b.accountMeta||{};state.jobs=b.jobs?.jobs||[];state.running=b.jobs?.running||null;state.last=b.jobs?.last||null;state.readiness=b.readiness||{};state.server=b.server||{};state.scheduler=b.scheduler||{};setCarats(b.carats||state.carats,caratVisible===null);render();}
+   if(row && row.enabled===entry.desired)pendingAccountToggles.delete(id);
+ }
+ persistAccountTogglePending();
+ state.meta=b.accountMeta||{};state.jobs=b.jobs?.jobs||[];state.running=b.jobs?.running||null;state.last=b.jobs?.last||null;state.readiness=b.readiness||{};state.server=b.server||{};state.scheduler=b.scheduler||{};setCarats(b.carats||state.carats,caratVisible===null);render();}
 
 function connectionStatus(online,message){
   $('#connection').textContent=message;
@@ -387,6 +410,7 @@ $('#authForm').addEventListener('submit',async e=>{
   }catch(e){showLogin('E-mail, senha ou acesso inválido.');}
   finally{button.disabled=false;}
 });
+setInterval(clearExpiredAccountToggles,5000);
 setInterval(()=>$('#clock').textContent=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}),1000);
 let lastFactoryRefresh=0;
 let lastRestartRefresh=0;
