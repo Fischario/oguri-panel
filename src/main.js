@@ -1,5 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {requestDailyRestart, getDailyRestartPending} from './restart-commands.js';
+import {dailyUiState, shortPhase} from './daily-status.js';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -72,85 +73,52 @@ function view(name){
 function renderOverview(){
  const job=state.running?state.jobs.find(j=>j.id===state.running):
    state.scheduler.jobId?state.jobs.find(j=>j.id===state.scheduler.jobId):null;
- const accounts=job?.accounts||[],total=job?.progress?.total || state.accounts.filter(a=>a.enabled).length;
- const completed=accounts.filter(a=>a.status==='done').length,problem=accounts.filter(a=>['failed','partial','interrupted'].includes(a.status)).length,processed=accounts.filter(a=>terminal(a.status)).length;
+ const accounts=job?.accounts||[],total=job?.progress?.total||state.accounts.filter(a=>a.enabled).length;
+ const completed=accounts.filter(a=>a.status==='done').length;
+ const problem=accounts.filter(a=>['failed','partial','interrupted'].includes(a.status)).length;
+ const processed=accounts.filter(a=>terminal(a.status)).length;
  $('#countAccounts').textContent=state.accounts.filter(a=>a.enabled).length.toLocaleString('pt-BR');
  $('#countGood').textContent=completed.toLocaleString('pt-BR');
  $('#countProcessed').textContent=total?`${processed}/${total}`:processed;
  $('#countFailed').textContent=problem.toLocaleString('pt-BR');
- // Manual restart is queued for the current cycle; never claims instant completion.
- const issues=state.readiness.blockedReasons||[],guard=$('#runGuard');
- const schedulerState=state.scheduler.state||'ready';
- const restartPending=!!state.scheduler.restartPending;
- const restartWaiting=restartQueued||restartPending;
+
+ // One status, one short detail. Do not repeat errors across the banner,
+ // progress text and restart hint. Details belong in the History tab.
+ const issues=state.readiness.blockedReasons||[];
+ const restartWaiting=restartQueued||!!state.scheduler.restartPending;
  const restartButton=$('#restartDailies');
  restartButton.disabled=restartBusy||restartWaiting||!state.scheduler.enabled;
  $('#restartButtonLabel').textContent=restartBusy?'Enviando…':restartWaiting?'Solicitado':'Reiniciar';
  restartButton.classList.toggle('requested',restartWaiting);
- $('#restartHint').textContent=restartPending?
-   (schedulerState==='restart-stopping'?'Encerrando a etapa atual antes de retomar, sem repetir tarefas já concluídas.':
-    schedulerState==='restart-blocked'?'Reinício solicitado. Aguardando liberação para continuar.':
-      'Reinício solicitado. Preparando a nova tentativa.'):
-   restartQueued?'Pedido enviado. Aguardando confirmação da rotina.':
-   state.scheduler.restartError?friendlyMessage(state.scheduler.restartError):
-   restartCommandError?'Não foi possível confirmar o pedido. Tente novamente.':'';
- const schedulerReason=friendlyMessage(state.scheduler.reason||'', 'Aguardando o próximo ciclo.');
- const nextAttempt=state.scheduler.nextRetryAt?`Próxima tentativa: ${fmtTime(state.scheduler.nextRetryAt)}`:'';
- const factoryRecovery=state.readiness.factoryRecovery||{},factoryBlocked=factoryRecovery.status==='failed';
- guard.hidden=!!state.running||(issues.length===0 && !['cooldown','exhausted'].includes(schedulerState));
- const guardTitle=factoryBlocked?'Uma conta precisa de atenção':factoryRecovery.status==='recovering'?'Preparando suas contas':'Atenção à rotina';
- guard.innerHTML=issues.length?`<strong>${guardTitle}</strong>${[...new Set(issues.map(x=>friendlyMessage(x)))].map(x=>`<span>${safe(x)}</span>`).join('')}`:
-   ['cooldown','exhausted'].includes(schedulerState)?`<strong>Agendador:</strong><span>${safe(schedulerReason)}</span>${nextAttempt?`<span>${safe(nextAttempt)}</span>`:''}`:'';
+ $('#restartHint').textContent='';
+ const guard=$('#runGuard');guard.hidden=true;guard.textContent='';
  $('#nextReset').textContent=`PRÓXIMO CICLO · ${state.scheduler.resetTime||'12:00'}`;
- document.querySelector('.auto-status')?.classList.toggle('blocked', !state.scheduler.enabled||issues.length>0||['cooldown','exhausted'].includes(schedulerState));
- const cycle=state.scheduler.cycleStatus;
+ document.querySelector('.auto-status')?.classList.toggle('blocked',
+   !state.scheduler.enabled||issues.length>0||['cooldown','exhausted'].includes(state.scheduler.state));
+ const factoryRecovery=state.readiness.factoryRecovery||{};
  const queuedFactory=factoryRuns.find(j=>['pending','running'].includes(j.status));
- const factoryPaused=factoryIsPaused(queuedFactory);
- const runText=restartWaiting?'Reinício das dailies solicitado':factoryBlocked?`Factory bloqueado · ${factoryRecovery.label||'conta provisória'}`:
-   factoryRecovery.status==='recovering'?`Recuperando ${factoryRecovery.label||'conta provisória'}`:
-   job?.status==='paused'||cycle==='paused'?'Dailies pausadas · Factory prioritário':
-   queuedFactory?.status==='pending'&&job?.status==='running'?'Dailies em execução · Factory aguardando':
-   job?.status==='running'?'Processamento automático':
-   !state.scheduler.enabled?'Rotina automática desativada':
-   schedulerState==='exhausted'?'Dailies: tentativas esgotadas neste ciclo':
-   schedulerState==='cooldown'?'Dailies: aguardando horário de nova tentativa':
-   schedulerState==='blocked'?'Dailies: bloqueadas · verificar motivo abaixo':
-   queuedFactory?.status==='running'?'Factory em execução · dailies aguardando retomada':
-   factoryPaused?'Factory pausado · dailies liberadas':
-   queuedFactory?.status==='pending'?'Factory na fila · dailies prioritárias':
-   cycle==='uncertain'?'Atualizando o histórico de hoje':
-   job?.status==='failed'?'Execução interrompida · veja a situação abaixo':
-   job?(['done','partial','skipped'].includes(cycle)?'Ciclo registrado · aguardando reset':'Aguardando próximo ciclo'):
-   ['done','partial','skipped'].includes(cycle)?'Ciclo já executado · aguardando reset':'Aguardando ciclo automático';
- $('#runStatus').textContent=runText;
- $('#jobLabel').textContent=restartWaiting?'REINICIANDO':String(job?.status||(cycle==='uncertain'?'Revalidando':queuedFactory?.status==='running'?'Factory':'Aguardando')).toUpperCase();
- const phase=Number(job?.progress?.percent||0);const percent=total?Math.min(100,Math.round(((processed+(state.running?phase/100:0))/total)*100)):0;
- const historyUnknown=cycle==='uncertain'&&!job;
- $('#progressBar').style.width=`${historyUnknown?0:percent}%`;$('#progressPercent').textContent=historyUnknown?'—':`${percent}%`;
- const idleNote=factoryBlocked?`A recuperação de ${factoryRecovery.label||'conta provisória'} parou: ${friendlyMessage(factoryRecovery.error||'Não foi possível concluir a recuperação.')}. A conta foi preservada.`:
-   factoryRecovery.status==='recovering'?`Factory: ${friendlyMessage(factoryRecovery.phase||'Recuperação em andamento')}`:
-   cycle==='uncertain'?'O andamento de hoje está sendo atualizado.':
-   job?.status==='paused'||cycle==='paused'?'Dailies pausadas após finalizar a conta atual. Factory tem prioridade; o mesmo job continua depois.':
-   factoryPaused?`Factory: ${factoryPauseLabel(queuedFactory.phase)} Lote ${queuedFactory.processed_count}/${queuedFactory.count} preservado.`:
-   queuedFactory?.status==='pending'?`Factory: lote de ${queuedFactory.count} contas aguardando processamento.`:
-   queuedFactory?.status==='running'?`Factory: ${queuedFactory.processed_count}/${queuedFactory.count} contas processadas.`:
-   ['done','partial','skipped'].includes(cycle)?'Ciclo do dia registrado. Próximo reset às 12h.':
-   state.scheduler.reason?[schedulerReason,nextAttempt].filter(Boolean).join(' · '):'Aguardando o próximo ciclo automático';
- const runError=job?.status==='failed'?friendlyMessage(job.error||'A execução foi interrompida.'):'';
- $('#progressPhase').textContent=restartWaiting?$('#restartHint').textContent:runError?`Lote interrompido após ${processed}/${total} conta(s) · ${runError}${nextAttempt?` · ${nextAttempt}`:''}`:
-   job?.status==='paused'?'Dailies pausadas · aguardando Factory':
-   schedulerState==='blocked'||schedulerState==='cooldown'||schedulerState==='exhausted'?
-      [schedulerReason,nextAttempt].filter(Boolean).join(' · ')||idleNote:
-      friendlyMessage(job?.progress?.phase||idleNote);
- $('#progressPhase').classList.toggle('phase-error',!!runError&&!restartWaiting);
- $('#progressPhase').title=runError;
- $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${friendly(a.phase||'Aguardando')}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):`<p class="empty">${safe(idleNote)}</p>`;
- const health=$('#health');health.textContent=(state.readiness.readyForDailies?'● Tudo pronto para o próximo ciclo':'● Verificando sua rotina');health.classList.toggle('good',!!state.readiness.readyForDailies);
+ const u=dailyUiState({scheduler:state.scheduler,job,issues,factoryRecovery,
+   factoryActive:queuedFactory?.status==='running',factoryPaused:factoryIsPaused(queuedFactory),
+   restartWaiting,restartBusy,restartCommandError});
+ $('#runStatus').textContent=u.title;
+ $('#jobLabel').textContent=u.label;
+ const progress=Number(job?.progress?.percent||0);
+ const percent=total?Math.min(100,Math.round(((processed+(state.running?progress/100:0))/total)*100)):0;
+ $('#progressBar').style.width=`${percent}%`;
+ $('#progressPercent').textContent=`${percent}%`;
+ $('#progressPhase').textContent=u.detail;
+ $('#progressPhase').classList.toggle('phase-error',u.tone==='error');
+ $('#progressPhase').title='';
+ $('#overviewAccounts').innerHTML=accounts.length?accounts.map(a=>`<div class="account-mini" data-account-index="${safe(a.index)}"><div><div class="name">${safe(a.label||'Conta')}</div><div class="phase-mini">${safe(shortPhase(a.phase||a.status,54))}</div></div><span class="status ${safe(a.status)}">${safe(statusLabel(a.status))}</span><button class="more" type="button" aria-label="Detalhes da conta">⌄</button><div class="account-mini-details">${stageMarkup(a)}</div></div>`).join(''):
+   '<p class="empty">Nenhuma conta processada.</p>';
+ $('#health').textContent=state.readiness.readyForDailies?'● Pronto':'● Indisponível';
+ $('#health').classList.toggle('good',!!state.readiness.readyForDailies);
  const history=state.jobs.flatMap(j=>(j.accounts||[]).filter(a=>terminal(a.status)).map(a=>({j,a}))).slice(0,5);
  $('#miniHistory').innerHTML=history.length?history.map(({j,a})=>{
-   const value=a.sections?.SALDO?.CARATS||'',delta=/\(\+(\d[\d.]*)\)/.exec(value);const gain=delta?`+${safe(delta[1])}`:'—';
+   const value=a.sections?.SALDO?.CARATS||'',delta=/\(\+(\d[\d.]*)\)/.exec(value);
+   const gain=delta?`+${safe(delta[1])}`:'—';
    return `<div class="entry"><i class="bullet ${safe(a.status)}"></i><time>${safe(shortTime(j.completedAt||j.startedAt))}</time><span>${safe(a.label)} — ${safe(statusLabel(a.status))}</span><span class="delta">${gain}</span></div>`;
- }).join(''):'<p class="empty">Nenhuma execução com etapas concluídas.</p>';
+ }).join(''):'<p class="empty">Sem atividades recentes.</p>';
 }
 function renderAccounts(){const term=$('#accountFilter').value.trim().toLowerCase(),list=state.accounts.filter(a=>String(a.label||'').toLowerCase().includes(term)||String(a.trainer_id||'').includes(term));$('#accountCount').textContent=`${list.length} / ${state.accounts.length} contas`;
  $('#accountsList').innerHTML=list.length?list.map(a=>`<div class="account-row"><div class="account-top"><div><strong>${safe(a.label)}</strong><br><small class="muted">Trainer ${safe(a.trainer_id)}</small></div><span class="badge ${a.enabled?'done':'interrupted'}">${a.enabled?'Ativa':'Desativada'}</span></div></div>`).join(''):'<p class="empty">Nenhuma conta encontrada.</p>';
@@ -159,8 +127,8 @@ function renderHistory(){
  if(!state.selected||!state.jobs.some(j=>j.id===state.selected))state.selected=state.jobs[0]?.id||null;
  $('#jobList').innerHTML=state.jobs.length?state.jobs.map(j=>`<button class="job-item ${j.id===state.selected?'active':''}" data-job="${safe(j.id)}"><strong>${safe(fmtTime(j.createdAt))}</strong><small>${j.kind==='factory'?'Factory':'Dailies'} · ${safe(j.accounts?.length||0)} contas</small>${badge(j.status)}</button>`).join(''):'<p class="empty">Nenhuma execução registrada.</p>';
  const job=state.jobs.find(j=>j.id===state.selected);
- $('#jobDetails').innerHTML=job?`<h3>Dailies · ${safe(fmtTime(job.startedAt))}</h3><p class="muted">${safe(statusLabel(job.status))} ${job.error?'· '+friendly(job.error):''}</p><div class="account-stack">${(job.accounts||[]).map(accountRow).join('')||'<p class="empty">Nenhuma etapa.</p>'}</div>`:'<p class="empty">Selecione uma execução para ver detalhes.</p>';
- $('#logOutput').textContent=job?.logs?.length?job.logs.map(log=>`[${fmtTime(log.at)}] ${friendlyMessage(log.text)}`).join('\n'):'Nenhuma atividade nesta execução.';
+ $('#jobDetails').innerHTML=job?`<h3>Dailies · ${safe(fmtTime(job.startedAt))}</h3><p class="muted">${safe(statusLabel(job.status))} ${job.error?'· '+safe(shortPhase(job.error,70)):''}</p><div class="account-stack">${(job.accounts||[]).map(accountRow).join('')||'<p class="empty">Nenhuma etapa.</p>'}</div>`:'<p class="empty">Selecione uma execução para ver detalhes.</p>';
+ $('#logOutput').textContent=job?.logs?.length?[...new Set(job.logs.slice(-80).map(log=>`[${shortTime(log.at)}] ${shortPhase(friendlyMessage(log.text),75)}`))].join('\n'):'Sem atividades.';
 }
 function renderSettings(){
  const enabled=!!state.scheduler.enabled, ready=!!state.readiness.readyForDailies;
@@ -219,7 +187,7 @@ function factoryPauseLabel(phase){
  if(!until)return friendlyMessage(phase||'', 'Lote aguardando');
  const remaining=Math.max(0,Date.parse(until)-Date.now());
  const minutes=Math.ceil(remaining/60_000);
- return `Pausa entre grupos de 50 contas · volta às ${fmtTime(until)}${remaining>0?` (em ${Math.floor(minutes/60)}h ${String(minutes%60).padStart(2,'0')}min)`:''}. Dailies seguem normalmente.`;
+ return `Pausa até ${shortTime(until)}`;
 }
 function factoryFormatStatus(status,phase=''){
  if(status==='pending' && /^Pausa de 1 hora/.test(phase))return 'Pausa de 1 h';
@@ -255,7 +223,7 @@ function previewFactory(){
  $('#factoryPreview').textContent=plan.error?'—':plan.names.length>5
    ?`${plan.names.slice(0,3).join('  ·  ')}  …  ${plan.names.at(-1)}`:plan.names.join('  ·  ');
  const validation=$('#factoryValidation');
- validation.textContent=plan.error||`${plan.count.toLocaleString('pt-BR')} nome(s), de ${plan.names[0]} até ${plan.names.at(-1)}. Limite global: 50 novos cadastros/hora, com pausa de 1 hora entre blocos.`;
+ validation.textContent=plan.error||`${plan.count.toLocaleString('pt-BR')} contas · limite: 50/h`;
  validation.classList.toggle('valid',!plan.error);
  $('#factoryStartButton').disabled=!!plan.error||factoryBusy;
 }
@@ -281,8 +249,8 @@ function renderFactory(){
  $('#factoryProcessed').textContent=`${processed}/${total}`;
  $('#factoryProgressBar').style.width=`${total?Math.round(processed/total*100):0}%`;
  $('#factoryNow').textContent=current?.last_label|| (current?.status==='pending'?'Lote na fila':'Nenhum lote iniciado.');
- $('#factoryPhase').textContent=friendlyMessage(current?.last_error||factoryPauseLabel(current?.phase)||'Aguardando novo lote');
- $('#factoryEvents').textContent=Array.isArray(current?.events)&&current.events.length?current.events.slice(-20).map(e=>`[${shortTime(e.at)}] ${friendlyMessage(e.text)}`).join('\n'):'Nenhuma atividade por enquanto.';
+ $('#factoryPhase').textContent=shortPhase(friendlyMessage(current?.last_error||factoryPauseLabel(current?.phase)||'Aguardando'),72);
+ $('#factoryEvents').textContent=Array.isArray(current?.events)&&current.events.length?[...new Set(current.events.slice(-12).map(e=>`[${shortTime(e.at)}] ${shortPhase(friendlyMessage(e.text),75)}`))].join('\n'):'Sem atividades.';
  $('#factoryJobList').innerHTML=factoryRuns.length?factoryRuns.map(j=>`<div class="factory-job"><div><strong>${safe(j.prefix)}${safe(String(j.start_index).padStart(Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length),'0'))}–${safe(j.prefix)}${safe(String(j.start_index+j.count-1).padStart(Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length),'0'))}</strong><small>${safe(fmtTime(j.created_at))} · ${safe(j.created_count)} criada(s) · ${safe(j.skipped_count)} ignorada(s)</small></div><span class="badge ${safe(j.status)}">${safe(factoryFormatStatus(j.status,j.phase))}</span></div>`).join(''):'<p class="empty">Nenhum lote registrado.</p>';
 }
 async function refreshFactory(){
@@ -317,7 +285,7 @@ async function restartDailies(){
   try{
     await requestDailyRestart(db);
     restartQueued=true;
-    toast('Reinício solicitado. Aguardando a etapa atual terminar com segurança.');
+    // The card itself shows the request: no duplicate toast or banner.
   }catch(error){
     restartCommandError=true;
     // Keep technical diagnostic details out of the user-facing screen.
@@ -325,9 +293,7 @@ async function restartDailies(){
       code:error?.code||'',
       message:String(error?.message||'').slice(0,180)
     });
-    toast(error?.code==='PGRST202'
-      ? 'O reinício ainda não foi habilitado. Atualize o painel e tente novamente.'
-      : 'Não foi possível solicitar o reinício. Tente novamente.');
+    toast(error?.code==='PGRST202'?'Reinício indisponível.':'Falha ao reiniciar.');
   }finally{restartBusy=false;renderOverview();}
 }
 async function refreshRestartCommand(){

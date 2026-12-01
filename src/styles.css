@@ -79,3 +79,8 @@ button:not(:disabled):active{transform:scale(.98)}
 @keyframes restartSpin{to{transform:rotate(360deg)}}
 @media(max-width:550px){.execution .panel-top{align-items:flex-start;flex-wrap:wrap}.execution-controls{gap:7px}.restart-dailies{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){.restart-dailies.requested .restart-symbol{animation:none}}
+
+/* v3.6.4: exactly one compact line below the daily progress bar. */
+.execution .phase{min-height:19px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.execution .restart-hint,.run-guard{display:none!important}
+.execution .execution-top strong{font-size:15px}

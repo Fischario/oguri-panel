@@ -1,6 +1,6 @@
 {
   "name": "oguri-web",
-  "version": "3.0.0",
+  "version": "3.6.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,10 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1"
   },
-  "dependencies": {"@supabase/supabase-js": "2.84.0"},
-  "devDependencies": {"vite": "7.1.0"}
+  "dependencies": {
+    "@supabase/supabase-js": "2.84.0"
+  },
+  "devDependencies": {
+    "vite": "7.1.0"
+  }
 }

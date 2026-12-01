@@ -57,10 +57,10 @@
         </div>
         <div class="dashboard-grid">
           <div class="dashboard-left">
-            <section class="panel execution"><div class="panel-top"><div><span class="panel-eyebrow">ACOMPANHAMENTO</span><h2>Execução diária</h2></div><div class="execution-controls"><span id="jobLabel" class="pill">AGUARDANDO</span><button id="restartDailies" class="restart-dailies" type="button" aria-describedby="restartHint" title="Reiniciar as dailies com segurança"><span aria-hidden="true" class="restart-symbol">↻</span><span id="restartButtonLabel">Reiniciar</span></button></div></div>
+            <section class="panel execution"><div class="panel-top"><div><span class="panel-eyebrow">ACOMPANHAMENTO</span><h2>Execução diária</h2></div><div class="execution-controls"><span id="jobLabel" class="pill">AGUARDANDO</span><button id="restartDailies" class="restart-dailies" type="button" aria-describedby="restartHint" title="Reiniciar dailies"><span aria-hidden="true" class="restart-symbol">↻</span><span id="restartButtonLabel">Reiniciar</span></button></div></div>
               <div class="execution-top"><strong id="runStatus">Tudo pronto para começar</strong><span id="progressPercent">0%</span></div>
               <div class="progress" aria-label="Progresso diário"><div id="progressBar"></div></div>
-              <div id="progressPhase" class="phase">Aguardando execução</div><div id="restartHint" class="restart-hint" role="status" aria-live="polite"></div>
+              <div id="progressPhase" class="phase" role="status" aria-live="polite">Aguardando</div><div id="restartHint" class="restart-hint" aria-hidden="true"></div>
               <div class="account-compact-list" id="overviewAccounts"><p class="empty">As contas aparecerão aqui durante a execução.</p></div>
             </section>
             <section class="panel history-mini"><div class="panel-top"><div><span class="panel-eyebrow">ÚLTIMAS ATIVIDADES</span><h2>Recentes</h2></div><div class="panel-tools"><button id="clearHistoryMini" class="plain-btn" type="button" title="Limpar histórico">Limpar</button><button class="plain-btn" type="button" data-goto="runs">Ver histórico ↗</button></div></div><div id="miniHistory" class="mini-history"><p class="empty">Suas atividades recentes aparecerão aqui.</p></div></section>
@@ -82,7 +82,7 @@
                 <label>Número inicial<input id="factoryStart" name="start" type="number" min="0" max="999999" step="1" value="100" required></label>
                 <label>Quantidade<input id="factoryCount" name="count" type="number" min="1" max="1000" step="1" value="5" required></label>
               </div><div class="factory-preview"><small>✨ PRÉVIA DO LOTE</small><div id="factoryPreview">—</div><p id="factoryValidation" class="factory-validation"></p></div>
-              <div class="factory-note"><strong>Como funciona</strong><p>Criações em grupos de até 50 por hora. Se o lote for maior, a próxima parte continua automaticamente após a pausa. Contas repetidas são ignoradas.</p></div>
+              <div class="factory-note"><strong>Limite de criação</strong><p>Até 50 por hora · retomada automática.</p></div>
               <label class="factory-confirm"><input id="factoryAck" type="checkbox" required><span>Entendi que a criação pode alterar temporariamente o vínculo da conta atual.</span></label>
               <button id="factoryStartButton" class="btn factory-go" type="submit"><span aria-hidden="true">✦</span> Criar contas</button>
             </form>
