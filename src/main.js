@@ -1,4 +1,5 @@
 import {createClient} from '@supabase/supabase-js';
+import {requestDailyRestart, getDailyRestartPending} from './restart-commands.js';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -314,23 +315,25 @@ async function restartDailies(){
   if(!account||!db||restartBusy||restartQueued||state.scheduler.restartPending||!state.scheduler.enabled)return;
   restartBusy=true;restartCommandError=false;renderOverview();
   try{
-    const {error}=await db.from('oguri_panel_commands').insert({owner_id:account.id,kind:'restart_dailies'});
-    if(error)throw error;
+    await requestDailyRestart(db);
     restartQueued=true;
     toast('Reinício solicitado. Aguardando a etapa atual terminar com segurança.');
   }catch(error){
     restartCommandError=true;
-    toast('Não foi possível solicitar o reinício. Verifique a conexão e tente novamente.');
+    // Keep technical diagnostic details out of the user-facing screen.
+    console.warn('[OGURI] Restart command rejected', {
+      code:error?.code||'',
+      message:String(error?.message||'').slice(0,180)
+    });
+    toast(error?.code==='PGRST202'
+      ? 'O reinício ainda não foi habilitado. Atualize o painel e tente novamente.'
+      : 'Não foi possível solicitar o reinício. Tente novamente.');
   }finally{restartBusy=false;renderOverview();}
 }
 async function refreshRestartCommand(){
   if(!account||!db)return;
   try{
-    const {data,error}=await db.from('oguri_panel_commands')
-      .select('id,status,created_at').eq('owner_id',account.id)
-      .eq('kind','restart_dailies').order('created_at',{ascending:false}).limit(1);
-    if(error)throw error;
-    restartQueued=data?.[0]?.status==='pending';
+    restartQueued=await getDailyRestartPending(db);
     if(!restartQueued)restartCommandError=false;
     renderOverview();
   }catch{
