@@ -84,3 +84,19 @@ button:not(:disabled):active{transform:scale(.98)}
 .execution .phase{min-height:19px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .execution .restart-hint,.run-guard{display:none!important}
 .execution .execution-top strong{font-size:15px}
+
+/* Compact per-account participation controls. */
+.account-managed .account-top{align-items:center;gap:16px}
+.account-managed.account-disabled{opacity:.66}
+.account-actions{display:flex;align-items:center;gap:12px;margin-left:auto;flex-shrink:0}
+.account-state{font-size:12px;opacity:.75;min-width:65px;text-align:right}
+.account-switch{display:inline-flex;position:relative;align-items:center;cursor:pointer}
+.account-switch input{position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;z-index:1}
+.account-switch-track{width:44px;height:25px;border-radius:999px;background:rgba(149,143,165,.35);box-shadow:inset 0 0 0 1px rgba(80,66,93,.13);transition:background .2s ease;position:relative}
+.account-switch-track:before{content:'';position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0002;transition:transform .2s ease}
+.account-switch input:checked+.account-switch-track{background:#b58bde}
+.account-switch input:checked+.account-switch-track:before{transform:translateX(19px)}
+.account-switch input:focus-visible+.account-switch-track{outline:3px solid #7f5dc3;outline-offset:3px}
+.account-switch input:disabled{cursor:wait}
+.account-switch input:disabled+.account-switch-track{opacity:.55}
+@media(max-width:420px){.account-actions{gap:7px}.account-state{min-width:54px;font-size:11px}}

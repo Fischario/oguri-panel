@@ -34,6 +34,7 @@ const state={accounts:[],meta:{},jobs:[],last:null,running:null,readiness:{},ser
 let toastTimeout=null,caratTarget=0,caratVisible=null,caratTimer=null,account=null,latestHeartbeat=null,loading=false;
 let factoryRuns=[],factoryAvailable=false,factoryBusy=false,factoryStartChanged=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
+const pendingAccountToggles=new Map();
 function toast(message){const node=$('#toast');node.textContent=friendlyMessage(message);node.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>node.classList.remove('show'),5000);}
 const fmtTime=d=>d?new Date(d).toLocaleString('pt-BR'):'—';
 const shortTime=d=>d?new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -120,9 +121,49 @@ function renderOverview(){
    return `<div class="entry"><i class="bullet ${safe(a.status)}"></i><time>${safe(shortTime(j.completedAt||j.startedAt))}</time><span>${safe(a.label)} — ${safe(statusLabel(a.status))}</span><span class="delta">${gain}</span></div>`;
  }).join(''):'<p class="empty">Sem atividades recentes.</p>';
 }
-function renderAccounts(){const term=$('#accountFilter').value.trim().toLowerCase(),list=state.accounts.filter(a=>String(a.label||'').toLowerCase().includes(term)||String(a.trainer_id||'').includes(term));$('#accountCount').textContent=`${list.length} / ${state.accounts.length} contas`;
- $('#accountsList').innerHTML=list.length?list.map(a=>`<div class="account-row"><div class="account-top"><div><strong>${safe(a.label)}</strong><br><small class="muted">Trainer ${safe(a.trainer_id)}</small></div><span class="badge ${a.enabled?'done':'interrupted'}">${a.enabled?'Ativa':'Desativada'}</span></div></div>`).join(''):'<p class="empty">Nenhuma conta encontrada.</p>';
+function renderAccounts(){
+ const term=$('#accountFilter').value.trim().toLowerCase();
+ const list=state.accounts.filter(a=>String(a.label||'').toLowerCase().includes(term)||String(a.trainer_id||'').includes(term));
+ $('#accountCount').textContent=`${list.length} / ${state.accounts.length} contas`;
+ $('#accountsList').innerHTML=list.length?list.map(a=>{
+   const pending=pendingAccountToggles.has(String(a.trainer_id));
+   const enabled=pending?pendingAccountToggles.get(String(a.trainer_id)):a.enabled;
+   const available=a.available!==false;
+   return `<div class="account-row account-managed ${enabled?'':'account-disabled'}"><div class="account-top"><div><strong>${safe(a.label)}</strong><br><small class="muted">Trainer ${safe(a.trainer_id)}</small></div><div class="account-actions"><span class="account-state">${!available?'Pendente':pending?'Alterando…':enabled?'Ativa':'Inativa'}</span><label class="account-switch"><input class="account-toggle" type="checkbox" role="switch" data-trainer-id="${safe(a.trainer_id)}" ${enabled?'checked':''} ${pending||!available?'disabled':''} aria-label="${enabled?'Desativar':'Ativar'} ${safe(a.label)}"><span class="account-switch-track" aria-hidden="true"></span></label></div></div></div>`;
+ }).join(''):'<p class="empty">Nenhuma conta encontrada.</p>';
 }
+async function toggleAccount(event){
+ const element=event.target.closest('.account-toggle');
+ if(!element||!account||!db)return;
+ const trainerId=element.dataset.trainerId;
+ const row=state.accounts.find(a=>String(a.trainer_id)===trainerId);
+ if(!row||row.available===false||pendingAccountToggles.has(trainerId)){renderAccounts();return;}
+ const enabled=element.checked;
+ pendingAccountToggles.set(trainerId,enabled);
+ renderAccounts();
+ try{
+   const {error}=await db.rpc('oguri_set_account_daily_enabled',{
+     p_trainer_id:trainerId,p_enabled:enabled
+   });
+   if(error)throw error;
+   // Unlock the control if processing is delayed, instead of leaving the
+   // interface indefinitely stuck in "Alterando…" when the worker is offline.
+   setTimeout(()=>{
+     if(pendingAccountToggles.get(trainerId)===enabled){
+       pendingAccountToggles.delete(trainerId);
+       renderAccounts();
+     }
+   },120000);
+   // The authoritative value comes back through the regular monitor snapshot.
+   await refresh();
+ }catch(error){
+   pendingAccountToggles.delete(trainerId);
+   console.warn('[OGURI] Falha ao alterar conta:',String(error?.code||error?.message||'').slice(0,110));
+   toast('Não foi possível alterar a conta.');
+   renderAccounts();
+ }
+}
+
 function renderHistory(){
  if(!state.selected||!state.jobs.some(j=>j.id===state.selected))state.selected=state.jobs[0]?.id||null;
  $('#jobList').innerHTML=state.jobs.length?state.jobs.map(j=>`<button class="job-item ${j.id===state.selected?'active':''}" data-job="${safe(j.id)}"><strong>${safe(fmtTime(j.createdAt))}</strong><small>${j.kind==='factory'?'Factory':'Dailies'} · ${safe(j.accounts?.length||0)} contas</small>${badge(j.status)}</button>`).join(''):'<p class="empty">Nenhuma execução registrada.</p>';
@@ -139,7 +180,11 @@ function renderSettings(){
  $('#versionSetting').textContent=latestHeartbeat?fmtTime(latestHeartbeat):'Aguardando';
 }
 function render(){renderOverview();renderAccounts();renderHistory();renderSettings();renderFactory();}
-function applyOverview(b){state.accounts=b.accounts||[];state.meta=b.accountMeta||{};state.jobs=b.jobs?.jobs||[];state.running=b.jobs?.running||null;state.last=b.jobs?.last||null;state.readiness=b.readiness||{};state.server=b.server||{};state.scheduler=b.scheduler||{};setCarats(b.carats||state.carats,caratVisible===null);render();}
+function applyOverview(b){state.accounts=b.accounts||[];
+ for(const [id,desired] of pendingAccountToggles){
+   const row=state.accounts.find(a=>String(a.trainer_id)===id);
+   if(row && row.enabled===desired)pendingAccountToggles.delete(id);
+ }state.meta=b.accountMeta||{};state.jobs=b.jobs?.jobs||[];state.running=b.jobs?.running||null;state.last=b.jobs?.last||null;state.readiness=b.readiness||{};state.server=b.server||{};state.scheduler=b.scheduler||{};setCarats(b.carats||state.carats,caratVisible===null);render();}
 
 function connectionStatus(online,message){
   $('#connection').textContent=message;
@@ -320,6 +365,7 @@ $('#restartDailies').addEventListener('click',restartDailies);
 $('#clearHistory').addEventListener('click',clearHistory);
 $('#clearLogs').addEventListener('click',clearHistory);
 $('#accountFilter').addEventListener('input',renderAccounts);
+$('#accountsList').addEventListener('change',toggleAccount);
 $('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});
 $('#factoryCount').addEventListener('input',previewFactory);
 $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
