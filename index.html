@@ -1,75 +1,108 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080d15"><meta name="description" content="OGURI · Daily Control"><title>OGURI / Daily Control</title><link rel="icon" href="%BASE_URL%assets/knight-mark.png" type="image/png"><link rel="stylesheet" href="/src/styles.css"><script type="module" src="/src/main.js"></script></head>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e101a">
+  <meta name="description" content="OGURI · Seu espaço de dailies, contas e Carats.">
+  <title>OGURI — Daily Companion</title>
+  <link rel="icon" href="%BASE_URL%assets/knight-mark.png" type="image/png">
+  <link rel="stylesheet" href="/src/styles.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
 <body>
 <div class="shell" id="shell" hidden>
-  <header class="topbar">
-    <div class="brand" aria-label="OGURI Crap"><img src="%BASE_URL%assets/knight-mark.png" alt="Cavalo OGURI" width="48" height="52"><span class="brand-line"></span><span class="brand-text"><b>OGURI</b><small><strong>CRAP</strong></small></span></div>
+  <aside class="sidebar" aria-label="Menu lateral">
+    <div class="sidebar-brand">
+      <div class="brand" aria-label="OGURI"><span class="brand-emblem"><img src="%BASE_URL%assets/knight-mark.png" alt="" width="46" height="46"></span><span class="brand-text"><b>OGURI<span class="brand-point">.</span></b><small>DAILY COMPANION</small></span></div>
+    </div>
+    <div class="sidebar-menu-label">SEU ESPAÇO</div>
     <nav class="tabs" aria-label="Navegação principal">
-      <button class="nav active" data-view="overview"><span class="nav-icon">▣</span>Painel</button>
-      <button class="nav" data-view="accounts"><span class="nav-icon">♙</span>Contas</button>
-      <button class="nav" data-view="factory"><span class="nav-icon">⚒</span>Factory</button>
-      <button class="nav" data-view="runs"><span class="nav-icon">◷</span>Histórico</button>
-      <button class="nav" data-view="logs"><span class="nav-icon">≡</span>Logs</button>
-      <button class="nav" data-view="settings"><span class="nav-icon">⚙</span>Ajustes</button>
+      <button class="nav active" data-view="overview" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">◈</span><span>Painel</span></button>
+      <button class="nav" data-view="accounts" type="button"><span class="nav-icon" aria-hidden="true">♙</span><span>Contas</span></button>
+      <button class="nav" data-view="factory" type="button"><span class="nav-icon" aria-hidden="true">✦</span><span>Factory</span></button>
+      <button class="nav" data-view="runs" type="button"><span class="nav-icon" aria-hidden="true">◷</span><span>Histórico</span></button>
+      <button class="nav" data-view="logs" type="button"><span class="nav-icon" aria-hidden="true">≡</span><span>Atividade</span></button>
     </nav>
-    <div class="top-right"><div class="top-connection"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div><div class="carat-badge" title="Carats ganhos com saldo confirmado pelo jogo"><img id="caratIcon" src="%BASE_URL%assets/carat.png" alt="Carat" width="25" height="29"><span id="caratCount">0</span></div><span id="caratRate" class="carat-rate">+0/min</span><button class="logout" id="logout" type="button" title="Encerrar sessão">Sair</button></div>
-  </header>
-  <main class="main">
-    <section id="view-overview" class="view visible">
-      <div class="headline"><div><div class="headline-title"><span class="slashes">//</span><h1>Daily Control</h1><span class="head-divider"></span><p>Acompanhamento diário das contas</p></div></div><div class="auto-status" aria-label="Status automático"><span class="auto-dot" aria-hidden="true"></span><div><strong>AUTOMÁTICO</strong><small id="nextReset">RESET DIÁRIO · 12:00 BRT</small></div></div></div>
-      <div id="runGuard" class="run-guard" role="status" aria-live="polite" hidden></div>
-      <div class="metric-strip"><div class="metric"><span class="metric-icon">♙</span><div><small>CONTAS ATIVAS</small><strong id="countAccounts">—</strong></div></div><div class="metric"><span class="metric-icon">✓</span><div><small>CONCLUÍDAS</small><strong id="countGood">—</strong></div></div><div class="metric"><span class="metric-icon">☷</span><div><small>PROCESSADAS</small><strong id="countProcessed">—</strong></div></div><div class="metric"><span class="metric-icon">▷</span><div><small>COM PENDÊNCIAS</small><strong id="countFailed">—</strong></div></div></div>
-      <div class="dashboard-grid">
-        <div class="dashboard-left">
-          <section class="panel execution"><div class="panel-top"><h2><span class="slashes">//</span> Execução diária</h2><span id="jobLabel" class="pill">INATIVO</span></div><div class="execution-top"><strong id="runStatus">Nenhuma execução</strong><span id="progressPercent">0%</span></div><div class="progress"><div id="progressBar"></div></div><div id="progressPhase" class="phase">Aguardando execução</div><div class="account-compact-list" id="overviewAccounts"><p class="empty">Sem dailies executadas.</p></div></section>
-          <section class="panel history-mini"><div class="panel-top"><h2><span class="slashes">//</span> Histórico</h2><div class="panel-tools"><button id="clearHistoryMini" class="plain-btn" type="button" title="Apagar histórico e logs">🗑 Limpar</button><button class="plain-btn" data-goto="runs">Ver tudo ↗</button></div></div><div id="miniHistory" class="mini-history"><p class="empty">Nenhuma atividade.</p></div></section>
+    <div class="sidebar-menu-label sidebar-menu-label-secondary">GERAL</div>
+    <nav class="tabs secondary-tabs" aria-label="Opções">
+      <button class="nav" data-view="settings" type="button"><span class="nav-icon" aria-hidden="true">⚙</span><span>Preferências</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="sidebar-orbit"><span class="orbit-dot"></span><div><strong>Sua rotina, no ritmo certo</strong><small>Um dia de cada vez ✦</small></div></div>
+      <small class="sidebar-signature">OGURI <span>·</span> by Fischer</small>
+    </div>
+  </aside>
+  <div class="content-shell">
+    <header class="topbar">
+      <div class="topbar-heading"><span class="topbar-kicker">OGURI / <strong id="currentViewName">PAINEL</strong></span><span class="topbar-caption">Tudo em um só lugar</span></div>
+      <div class="top-right">
+        <div class="top-connection" title="Estado do painel"><i class="dot" id="connectionDot" aria-hidden="true"></i><span id="connection">Conectando…</span></div>
+        <div class="carat-summary" title="Carats acumulados"><div class="carat-badge"><img id="caratIcon" src="%BASE_URL%assets/carat.png" alt="" width="30" height="30"><span id="caratCount">0</span></div><span id="caratRate" class="carat-rate">+0/min</span></div>
+        <button class="logout" id="logout" type="button" title="Sair da conta" aria-label="Sair da conta">↗</button>
+      </div>
+    </header>
+    <main class="main" id="mainContent">
+      <section id="view-overview" class="view visible" aria-labelledby="homeTitle">
+        <div class="headline">
+          <div class="headline-title"><span class="section-kicker">✦ SEU RESUMO DE HOJE</span><h1 id="homeTitle">Seu dia, <em>em dia.</em></h1><p>Contas, progresso e Carats — tudo aqui.</p></div>
+          <div class="auto-status" aria-label="Rotina automática"><span class="auto-dot" aria-hidden="true"></span><div><strong>ROTINA AUTOMÁTICA</strong><small id="nextReset">PRÓXIMO CICLO · 12:00</small></div></div>
         </div>
-        <section class="panel workspace"><div class="panel-top"><h2><span class="slashes">//</span> <span class="workspace-title">WORKSPACE</span></h2><span class="future-pill"></span></div><div class="workspace-grid"><div class="workspace-center"><div class="add-icon">+</div><strong>Workspace</strong><small></small></div></div><div class="workspace-corner"></div></section>
-      </div>
-      <div class="footer-bar"><span id="health" class="footer-status">Aguardando sincronização…</span><span id="clock"></span></div>
-    </section>
-    <section id="view-accounts" class="view"><div class="section-head"><div><span class="section-kicker">// CONTAS</span><h1>Contas</h1><p>Contas ativas e situação atual.</p></div><div class="actions"><span class="read-only-chip">● MONITORAMENTO</span></div></div><div class="panel"><div class="panel-top"><h2><span class="slashes">//</span> <span id="accountCount">0 contas</span></h2><input id="accountFilter" class="search" placeholder="Buscar conta ou Trainer ID" type="search" autocomplete="off"></div><div id="accountsList" class="account-table"></div></div><div class="hint"></div></section>
-    <section id="view-factory" class="view">
-      <div class="section-head"><div><span class="section-kicker">// PRODUÇÃO DE CONTAS</span><h1>Oguri Factory</h1><p>Criação controlada de contas pelo worker no Northflank, com gravação automática no cofre criptografado do Supabase.</p></div><div class="actions"><span class="read-only-chip">● PROPRIETÁRIO</span></div></div>
-      <div class="factory-grid">
-        <section class="panel factory-config"><div class="panel-top"><h2><span class="slashes">//</span> Novo lote</h2><span class="pill">SOB DEMANDA</span></div>
-          <form id="factoryForm" autocomplete="off">
-            <div class="factory-fields"><label>Prefixo personalizado <input id="factoryPrefix" name="prefix" type="text" minlength="1" maxlength="15" value="NotsuriYS" spellcheck="false" placeholder="Digite o nome que quiser" required><small id="factoryPrefixLimit" class="factory-prefix-limit">Máximo de 15 caracteres no nome final</small></label>
-            <label>Índice inicial <input id="factoryStart" name="start" type="number" min="0" max="999999" step="1" value="100" required></label>
-            <label>Quantidade <input id="factoryCount" name="count" type="number" min="1" max="1000" step="1" value="5" required></label></div>
-            <div class="factory-preview"><small>PRÉVIA DOS NOMES · ATÉ 1.000 POR LOTE</small><div id="factoryPreview">—</div><p id="factoryValidation" class="factory-validation"></p></div>
-            <div class="factory-note">O Factory usa sua sessão Steam do cofre e a senha padrão de Data Link já cadastrada. Pode desvincular o slot Steam da conta atual para cadastrar outra. Contas já existentes são ignoradas; uma conta incompleta interrompe o lote. <b>O lote é iniciado somente após sua confirmação.</b></div>
-            <label class="factory-confirm"><input id="factoryAck" type="checkbox" required> Estou ciente da criação e desvinculação temporária do slot Steam.</label>
-            <button id="factoryStartButton" class="btn factory-go" type="submit">＋ Iniciar Factory</button>
-          </form>
-        </section>
-        <section class="panel factory-state"><div class="panel-top"><h2><span class="slashes">//</span> Estado do Factory</h2><span id="factoryCurrentBadge" class="badge">AGUARDANDO</span></div>
-          <div class="factory-metrics"><div><small>CRIADAS</small><strong id="factoryCreated">0</strong></div><div><small>IGNORADAS</small><strong id="factorySkipped">0</strong></div><div><small>PROCESSADAS</small><strong id="factoryProcessed">0/0</strong></div></div>
-          <div class="factory-now" id="factoryNow">Nenhum lote iniciado.</div>
-          <div class="progress factory-progress"><div id="factoryProgressBar"></div></div>
-          <div class="factory-phase" id="factoryPhase">Aguardando comando do proprietário</div>
-          <pre id="factoryEvents" class="factory-events">Nenhum evento.</pre>
-          <p class="factory-safety">Sem execução simultânea com as dailies. Em caso de falha, o Factory interrompe o lote; não faz novas tentativas cegas de cadastro.</p>
-        </section>
-      </div>
-      <section class="panel factory-history"><div class="panel-top"><h2><span class="slashes">//</span> Lotes recentes</h2><button id="factoryRefresh" class="plain-btn" type="button">↻ Atualizar</button></div><div id="factoryJobList" class="factory-list"><p class="empty">Sem lotes.</p></div></section>
-    </section>
-    <section id="view-runs" class="view"><div class="section-head"><div><span class="section-kicker">// AUDITORIA DE DAILIES</span><h1>Histórico</h1><p>Execuções e resultados por conta.</p></div><div class="actions"><button class="btn btn-outline" id="refreshHistory">↻ Atualizar</button><button class="btn btn-danger" id="clearHistory">Limpar histórico e logs</button></div></div><div class="runs-grid"><div id="jobList" class="panel job-list"></div><div id="jobDetails" class="panel job-details"></div></div></section>
-    <section id="view-logs" class="view"><div class="section-head"><div><span class="section-kicker">// DEBUG</span><h1>Logs</h1><p>Registros da execução selecionada.</p></div><div class="actions"><button class="btn btn-outline" data-goto="runs">Escolher execução ↗</button><button class="btn btn-danger" id="clearLogs">Limpar histórico e logs</button></div></div><div class="panel"><pre id="logOutput" class="log">Nenhum log nesta execução.</pre></div></section>
-    <section id="view-settings" class="view"><div class="section-head"><div><span class="section-kicker">// ESTADO DO SISTEMA</span><h1>Sistema</h1><p>Estado do processamento e sincronização.</p></div></div><div class="panel settings"><div class="setting-row"><div><strong>Execução diária</strong><small>Status do processamento.</small></div><b id="writeSetting">—</b></div><div class="setting-row"><div><strong>Agendamento</strong><small>Próximo ciclo às 12:00.</small></div><b id="scheduleSetting">—</b></div><div class="setting-row"><div><strong>Atividades</strong><small>Rotas disponíveis.</small></div><b id="routesSetting">—</b></div><div class="setting-row"><div><strong>Conexão</strong><small>Estado da conexão.</small></div><b id="steamSetting">—</b></div><div class="setting-row"><div><strong>Versão</strong><small>Versão em uso.</small></div><b id="versionSetting">—</b></div></div></section>
-  </main><div id="toast" role="status" aria-live="polite"></div>
+        <div id="runGuard" class="run-guard" role="status" aria-live="polite" hidden></div>
+        <div class="metric-strip" aria-label="Resumo de contas">
+          <div class="metric"><div class="metric-icon">♙</div><div><small>CONTAS ATIVAS</small><strong id="countAccounts">—</strong></div></div>
+          <div class="metric"><div class="metric-icon metric-icon-green">✓</div><div><small>CONCLUÍDAS</small><strong id="countGood">—</strong></div></div>
+          <div class="metric"><div class="metric-icon metric-icon-gold">◴</div><div><small>PROCESSADAS</small><strong id="countProcessed">—</strong></div></div>
+          <div class="metric"><div class="metric-icon metric-icon-red">!</div><div><small>PENDÊNCIAS</small><strong id="countFailed">—</strong></div></div>
+        </div>
+        <div class="dashboard-grid">
+          <div class="dashboard-left">
+            <section class="panel execution"><div class="panel-top"><div><span class="panel-eyebrow">ACOMPANHAMENTO</span><h2>Execução diária</h2></div><span id="jobLabel" class="pill">AGUARDANDO</span></div>
+              <div class="execution-top"><strong id="runStatus">Tudo pronto para começar</strong><span id="progressPercent">0%</span></div>
+              <div class="progress" aria-label="Progresso diário"><div id="progressBar"></div></div>
+              <div id="progressPhase" class="phase">Aguardando execução</div>
+              <div class="account-compact-list" id="overviewAccounts"><p class="empty">As contas aparecerão aqui durante a execução.</p></div>
+            </section>
+            <section class="panel history-mini"><div class="panel-top"><div><span class="panel-eyebrow">ÚLTIMAS ATIVIDADES</span><h2>Recentes</h2></div><div class="panel-tools"><button id="clearHistoryMini" class="plain-btn" type="button" title="Limpar histórico">Limpar</button><button class="plain-btn" type="button" data-goto="runs">Ver histórico ↗</button></div></div><div id="miniHistory" class="mini-history"><p class="empty">Suas atividades recentes aparecerão aqui.</p></div></section>
+          </div>
+          <section class="panel workspace"><div class="panel-top"><div><span class="panel-eyebrow">UM CANTINHO SEU</span><h2>My Space <span class="sparkle">✳</span></h2></div><span class="future-pill">EM BREVE</span></div><div class="workspace-grid"><div class="workspace-center"><div class="workspace-glow"><span class="workspace-ring"><img src="%BASE_URL%assets/knight-mark.png" alt="" width="98" height="98"></span></div><div class="workspace-stars">✦ <span>·</span> ✧ <span>·</span> ✦</div><strong>Espaço para novas ideias</strong><small>Seu universo OGURI ainda vai crescer.</small></div></div><div class="workspace-corner"></div></section>
+        </div>
+        <div class="footer-bar"><span id="health" class="footer-status">Preparando seu resumo…</span><span id="clock"></span></div>
+      </section>
+
+      <section id="view-accounts" class="view"><div class="section-head"><div><span class="section-kicker">✦ SUA COLEÇÃO</span><h1>Minhas contas</h1><p>Todas as contas, organizadas em um só lugar.</p></div><span class="read-only-chip">VISÃO GERAL</span></div>
+        <section class="panel accounts-panel"><div class="panel-top"><div><span class="panel-eyebrow">VISÃO GERAL</span><h2 id="accountCount">0 contas</h2></div><label class="search-wrap"><span aria-hidden="true">⌕</span><input id="accountFilter" class="search" placeholder="Buscar conta ou ID…" type="search" autocomplete="off" aria-label="Buscar contas"></label></div><div id="accountsList" class="account-table"><p class="empty">Nenhuma conta encontrada.</p></div></section>
+      </section>
+
+      <section id="view-factory" class="view"><div class="section-head"><div><span class="section-kicker">✦ CRIAR & ORGANIZAR</span><h1>Oguri Factory</h1><p>Crie novas contas em lotes e acompanhe cada etapa.</p></div><span class="read-only-chip">ATÉ 50 CRIAÇÕES/HORA</span></div>
+        <div class="factory-grid">
+          <section class="panel factory-config"><div class="panel-top"><div><span class="panel-eyebrow">COMECE POR AQUI</span><h2>Novo lote</h2></div><span class="pill">PERSONALIZADO</span></div>
+            <form id="factoryForm" autocomplete="off"><div class="factory-fields">
+                <label>Nome das contas<input id="factoryPrefix" name="prefix" type="text" minlength="1" maxlength="15" value="NotsuriYS" spellcheck="false" placeholder="Seu prefixo" required><small id="factoryPrefixLimit" class="factory-prefix-limit">Máximo de 15 caracteres no nome final</small></label>
+                <label>Número inicial<input id="factoryStart" name="start" type="number" min="0" max="999999" step="1" value="100" required></label>
+                <label>Quantidade<input id="factoryCount" name="count" type="number" min="1" max="1000" step="1" value="5" required></label>
+              </div><div class="factory-preview"><small>✨ PRÉVIA DO LOTE</small><div id="factoryPreview">—</div><p id="factoryValidation" class="factory-validation"></p></div>
+              <div class="factory-note"><strong>Como funciona</strong><p>Criações em grupos de até 50 por hora. Se o lote for maior, a próxima parte continua automaticamente após a pausa. Contas repetidas são ignoradas.</p></div>
+              <label class="factory-confirm"><input id="factoryAck" type="checkbox" required><span>Entendi que a criação pode alterar temporariamente o vínculo da conta atual.</span></label>
+              <button id="factoryStartButton" class="btn factory-go" type="submit"><span aria-hidden="true">✦</span> Criar contas</button>
+            </form>
+          </section>
+          <section class="panel factory-state"><div class="panel-top"><div><span class="panel-eyebrow">ACOMPANHAMENTO</span><h2>Lote atual</h2></div><span id="factoryCurrentBadge" class="badge">AGUARDANDO</span></div>
+            <div class="factory-metrics"><div><small>CRIADAS</small><strong id="factoryCreated">0</strong></div><div><small>IGNORADAS</small><strong id="factorySkipped">0</strong></div><div><small>PROGRESSO</small><strong id="factoryProcessed">0/0</strong></div></div>
+            <div class="factory-now" id="factoryNow">Nenhum lote iniciado.</div><div class="progress factory-progress"><div id="factoryProgressBar"></div></div><div class="factory-phase" id="factoryPhase">Aguardando novo lote</div>
+            <div class="event-header"><span>ACONTECIMENTOS</span><span>●</span></div><pre id="factoryEvents" class="factory-events">Nenhuma atividade por enquanto.</pre>
+          </section>
+        </div>
+        <section class="panel factory-history"><div class="panel-top"><div><span class="panel-eyebrow">ORGANIZADO PARA VOCÊ</span><h2>Lotes recentes</h2></div><button id="factoryRefresh" class="plain-btn" type="button">↻ Atualizar</button></div><div id="factoryJobList" class="factory-list"><p class="empty">Seus lotes aparecerão aqui.</p></div></section>
+      </section>
+
+      <section id="view-runs" class="view"><div class="section-head"><div><span class="section-kicker">✦ RELEMBRAR</span><h1>Histórico</h1><p>Acompanhe o resultado das últimas execuções.</p></div><div class="actions"><button class="btn btn-outline" id="refreshHistory" type="button">↻ Atualizar</button><button class="btn btn-danger" id="clearHistory" type="button">Limpar histórico</button></div></div><div class="runs-grid"><div id="jobList" class="panel job-list"><p class="empty">Nenhuma execução anterior.</p></div><div id="jobDetails" class="panel job-details"><p class="empty">Escolha uma execução.</p></div></div></section>
+      <section id="view-logs" class="view"><div class="section-head"><div><span class="section-kicker">✦ LINHA DO TEMPO</span><h1>Atividade</h1><p>Veja o que aconteceu em cada etapa.</p></div><div class="actions"><button class="btn btn-outline" type="button" data-goto="runs">Escolher execução ↗</button><button class="btn btn-danger" id="clearLogs" type="button">Limpar atividades</button></div></div><div class="panel activity-panel"><div class="panel-top"><div><span class="panel-eyebrow">REGISTRO DE EVENTOS</span><h2>Minha atividade</h2></div><span class="pill">POR EXECUÇÃO</span></div><pre id="logOutput" class="log">Nenhuma atividade nesta execução.</pre></div></section>
+      <section id="view-settings" class="view"><div class="section-head"><div><span class="section-kicker">✦ TUDO EM ORDEM</span><h1>Preferências</h1><p>Informações essenciais para acompanhar sua rotina.</p></div></div><div class="panel settings"><div class="setting-row"><div><strong>Rotina diária</strong><small>Situação das tarefas de hoje</small></div><b id="writeSetting">—</b></div><div class="setting-row"><div><strong>Próxima execução</strong><small>Agendamento automático</small></div><b id="scheduleSetting">—</b></div><div class="setting-row"><div><strong>Contas disponíveis</strong><small>Contas prontas para participar</small></div><b id="routesSetting">—</b></div><div class="setting-row"><div><strong>Estado geral</strong><small>Disponibilidade da sua rotina</small></div><b id="steamSetting">—</b></div><div class="setting-row"><div><strong>Última atualização</strong><small>Quando os dados foram recebidos</small></div><b id="versionSetting">—</b></div></div></section>
+    </main>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </div>
 </div>
-<section id="authScreen" class="auth-screen">
-  <form id="authForm" class="auth-card">
-    <img src="%BASE_URL%assets/knight-mark.png" alt="" width="64" height="68">
-    <h1>OGURI<span> CRAP</span></h1>
-    <p>Acesso privado</p>
-    <label for="authEmail">E-mail</label>
-    <input id="authEmail" type="email" required autocomplete="username" placeholder="seu@email.com">
-    <label for="authPassword">Senha</label>
-    <input id="authPassword" type="password" required autocomplete="current-password" placeholder="••••••••">
-    <button id="authSubmit" type="submit">Entrar</button>
-    <small id="authError" role="alert"></small>
-  </form>
-</section>
-</body></html>
+<section id="authScreen" class="auth-screen"><form id="authForm" class="auth-card"><div class="auth-symbol"><img src="%BASE_URL%assets/knight-mark.png" alt="" width="84" height="84"></div><div class="auth-kicker">✦ BEM-VINDO DE VOLTA</div><h1>Seu universo <em>OGURI.</em></h1><p>Entre para acompanhar suas contas e conquistas.</p><label for="authEmail">E-mail</label><input id="authEmail" type="email" required autocomplete="username" placeholder="seu@email.com"><label for="authPassword">Senha</label><input id="authPassword" type="password" required autocomplete="current-password" placeholder="Sua senha"><button id="authSubmit" type="submit">Entrar <span>↗</span></button><small id="authError" role="alert"></small><div class="auth-footer">OGURI <span>·</span> by Fischer</div></form></section>
+</body>
+</html>

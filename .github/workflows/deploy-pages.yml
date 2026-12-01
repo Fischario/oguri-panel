@@ -15,7 +15,6 @@ jobs:
     permissions:
       contents: read
     env:
-      OGURI_WEB_BASE: /oguri-panel/
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
@@ -36,6 +35,16 @@ jobs:
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
 
+      - name: Calcular base do GitHub Pages automaticamente
+        shell: bash
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          if [[ "${repo,,}" == "${owner,,}.github.io" ]]; then
+            echo 'OGURI_WEB_BASE=/' >> "$GITHUB_ENV"
+          else
+            echo "OGURI_WEB_BASE=/$repo/" >> "$GITHUB_ENV"
+          fi
       - name: Compilar frontend
         run: npm run build
 
