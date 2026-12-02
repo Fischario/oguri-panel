@@ -1,0 +1,26 @@
+// Synthetic data for the local design preview (npm run dev → /#preview).
+// Loaded only in dev builds; contains no real account data.
+export function previewPayload(){
+  const now=Date.now();
+  const names=Array.from({length:42},(_,i)=>`Exemplo${String(i+1).padStart(2,'0')}`);
+  const accounts=names.map((label,i)=>({trainer_id:String(100000000+i*7919),label,enabled:i%9!==4,available:i!==40}));
+  const statuses=['done','done','done','partial','done','failed','done','done','done','done','done','done','partial','done','done','done','done','done','running'];
+  const jobAccounts=statuses.map((status,i)=>({index:i+1,total:38,label:names[i],status,percent:status==='running'?62:100,
+    phase:status==='running'?'Corridas diárias':status==='failed'?'HTTP 403 em tool/start_session':'Concluída',
+    sections:{MISSÕES:{Diárias:'COLETADA',Semanais:status==='partial'?'PENDENTE':'COLETADA'},
+      CORRIDAS:{'Daily race':'3 CORRIDAS'},PRESENTES:{Caixa:'12 RECEBIDOS'},SALDO:{Carats:String(1200+i*37)},
+      ...(status==='failed'?{SISTEMA:{Diagnóstico:'HTTP 403 em tool/start_session · TYPE=text/html'}}:{})}}));
+  const job={id:'00000000-0000-4000-8000-000000000001',status:'running',startedAt:new Date(now-38*60000).toISOString(),
+    progress:{total:38,percent:62,phase:'Corridas diárias'},accounts:jobAccounts,
+    logs:Array.from({length:14},(_,i)=>({at:new Date(now-(14-i)*90000).toISOString(),text:`Conta ${names[i]}: etapa concluída`}))};
+  const old={id:'00000000-0000-4000-8000-000000000002',status:'done',startedAt:new Date(now-86400000).toISOString(),
+    accounts:jobAccounts.map(a=>({...a,status:'done',phase:'Concluída'}))};
+  return {
+    accounts,
+    jobs:{jobs:[job,old],running:job.id,last:old},
+    readiness:{readyForDailies:true,writesEnabled:true,hasSteam:true,hasClient:true,
+      clientVersions:{appVersion:'1.36.0',resourceVersion:'10009100',source:'confirmed_session'}},
+    scheduler:{enabled:true,state:'running',cycleKey:'2026-12-02',cycleStatus:'running',attempts:1,maxAttempts:3,resetTime:'12:00',jobId:job.id},
+    carats:{totalEarned:184230,ratePerMinute:41.5},
+  };
+}

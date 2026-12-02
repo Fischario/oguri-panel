@@ -1,6 +1,9 @@
 import {createClient} from '@supabase/supabase-js';
 import {requestDailyRestart, getDailyRestartPending} from './restart-commands.js';
 import {dailyUiState, shortPhase} from './daily-status.js';
+import {PRESETS, DEFAULT_ACCENT, applyAccent, loadAccent, normalizeHex} from './theme.js';
+
+applyAccent(loadAccent(),{persist:false});
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -18,6 +21,7 @@ const STATUS = {done:'Concluída',partial:'Parcial',failed:'Falha',interrupted:'
   queued:'Na fila',cancelling:'Parando',skipped:'Ignorada',paused:'Pausada',pending:'Na fila'};
 const statusLabel = s => STATUS[s] || s || '—';
 const pill = s => `<span class="pill ${safe(s)}">${safe(statusLabel(s))}</span>`;
+const sentence = s => {const t=String(s||'').toLocaleLowerCase('pt-BR');return t.charAt(0).toLocaleUpperCase('pt-BR')+t.slice(1);};
 
 // Stage values come from the worker (already secret-free). Classify for colour only.
 function tone(value){
@@ -78,8 +82,9 @@ function view(name){
   state.view=name;
   $$('.view').forEach(e=>e.classList.toggle('visible',e.id===`view-${name}`));
   $$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===name));
-  $('#currentViewName').textContent={overview:'PAINEL',accounts:'CONTAS',factory:'FACTORY',runs:'HISTÓRICO',diag:'DIAGNÓSTICO'}[name]||'PAINEL';
+  $('#currentViewName').textContent={overview:'Painel',accounts:'Contas',factory:'Factory',runs:'Histórico',diag:'Diagnóstico',settings:'Ajustes'}[name]||'Painel';
   if(name==='factory')void refreshFactory();
+  if(name==='settings')renderSettings();
   render();
 }
 
@@ -100,6 +105,7 @@ function renderOverview(){
   const live=running?(job.progress?.percent||0)/100:0;
   const percent=total?Math.min(100,Math.round((processed+live)/total*100)):0;
   $('#progressFill').style.transform=`scaleX(${percent/100})`;
+  $('#progressRunner').style.transform=`translateX(${percent}%)`;
   $('#progressPercent').textContent=`${percent}%`;
 
   const issues=state.readiness.blockedReasons||[];
@@ -109,7 +115,7 @@ function renderOverview(){
     factoryActive:queuedFactory?.status==='running',factoryPaused:factoryIsPaused(queuedFactory),
     restartWaiting,restartBusy,restartCommandError});
   $('#runStatus').textContent=u.title;
-  const label=$('#jobLabel');label.textContent=u.label;
+  const label=$('#jobLabel');label.textContent=sentence(u.label);
   label.className=`pill ${u.tone==='error'?'err':running?'running':u.label==='FINALIZADO'?'ok':''}`;
   // Show the REAL cause on failure (worker already strips secrets).
   const detail=u.tone==='error'&&job?.error?job.error:u.detail;
@@ -119,7 +125,7 @@ function renderOverview(){
   rb.disabled=restartBusy||restartWaiting||!state.scheduler.enabled;
   rb.classList.toggle('requested',restartWaiting);
   $('#restartButtonLabel').textContent=restartBusy?'Enviando…':restartWaiting?'Reinício solicitado':'Reiniciar dailies';
-  $('#nextReset').textContent=`RESET · ${state.scheduler.resetTime||'12:00'} BRT`;
+  $('#nextReset').textContent=`Reset ${state.scheduler.resetTime||'12:00'} BRT`;
 
   const banner=$('#issueBanner');
   const errors=[...issues];
@@ -127,7 +133,7 @@ function renderOverview(){
   if(job?.status==='failed'&&job.error)errors.unshift(job.error);
   const uniq=[...new Set(errors.filter(Boolean))];
   banner.hidden=!uniq.length;
-  banner.className=`alert glass ${job?.status==='failed'||state.scheduler.state==='exhausted'?'err':''}`;
+  banner.className=`alert ${job?.status==='failed'||state.scheduler.state==='exhausted'?'err':''}`;
   banner.innerHTML=uniq.length?`<b>Atenção</b><ul>${uniq.slice(0,5).map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:'';
 
   // Live account
@@ -137,6 +143,9 @@ function renderOverview(){
     <div class="bar"><i style="transform:scaleX(${(Number(now.percent)||0)/100})"></i></div><small class="muted">${safe(now.phase||'')}</small>${stagesMarkup(now)}`:
     '<p class="empty">Nenhuma conta processada neste ciclo.</p>');
 
+  const feed=(job?.logs||[]).slice(-30).reverse().map(l=>`${shortTime(l.at)}  ${l.text}`).join('\n');
+  const logBox=$('#liveLog');const feedText=feed||'Sem atividades (o worker publica logs quando OGURI_CLOUD_LOGS=true).';
+  if(logBox.textContent!==feedText)logBox.textContent=feedText;
   const term=$('#queueFilter').value.trim().toLowerCase();
   const list=accounts.filter(a=>!term||String(a.label).toLowerCase().includes(term)).slice().reverse();
   qSource.o=new Map(list.map(a=>[`o${a.index}`,a]));
@@ -198,7 +207,7 @@ function kv(pairs){return pairs.map(([k,v])=>`<div><span>${safe(k)}</span><span>
 function renderDiag(){
   const r=state.readiness,s=state.scheduler,v=r.clientVersions||{};
   const ready=!!r.readyForDailies;
-  const h=$('#health');h.textContent=ready?'PRONTO':'BLOQUEADO';h.className=`pill ${ready?'ok':'err'}`;
+  const h=$('#health');h.textContent=ready?'Pronto':'Bloqueado';h.className=`pill ${ready?'ok':'err'}`;
   $('#readinessList').innerHTML=kv([
     ['Dailies liberadas',ready?'sim':'não'],['Escrita no jogo',r.writesEnabled?'habilitada':'desabilitada'],
     ['Steam',r.hasSteam?'refresh token ok':'ausente'],['Perfil cliente',r.hasClient?'ok':'ausente'],
@@ -219,7 +228,7 @@ function renderDiag(){
       const sys=a.sections?.SISTEMA||{};
       const pend=Object.entries(a.sections||{}).flatMap(([sec,it])=>Object.entries(it||{}).filter(([,val])=>sec!=='SALDO'&&tone(val)!=='ok').map(([n,val])=>`${sec} · ${n}: ${val}`));
       return `<div class="fail"><b>${safe(a.label)} ${pill(a.status)}</b><span class="err-line">${safe(sys['Diagnóstico']||a.phase||'')}</span>${pend.slice(0,6).map(p=>`<small class="muted">${safe(p)}</small>`).join('')}</div>`;
-    }).join(''):(job?.error?'':'<p class="empty">Nenhuma falha no último ciclo. ✦</p>'));
+    }).join(''):(job?.error?'':'<p class="empty">Nenhuma falha no último ciclo.</p>'));
   $('#logOutput').textContent=job?.logs?.length?job.logs.slice(-150).map(l=>`[${shortTime(l.at)}] ${l.text}`).join('\n'):
     'Sem atividades (o worker publica logs quando OGURI_CLOUD_LOGS=true).';
   const alert=!ready||job?.status==='failed'||fails.some(a=>a.status==='failed');
@@ -304,6 +313,25 @@ async function startFactory(e){
   finally{previewFactory();}
 }
 
+/* ---------------- settings (theme) ---------------- */
+let accent=loadAccent();
+function renderSettings(){
+  const box=$('#themeSwatches');
+  if(!box.childElementCount)box.innerHTML=PRESETS.map(p=>
+    `<button type="button" class="swatch" role="radio" data-hex="${p.hex}" style="--c:${p.hex}"><i></i>${safe(p.name)}</button>`).join('');
+  for(const b of box.children)b.setAttribute('aria-checked',String(b.dataset.hex===accent));
+  $('#themePicker').value=accent;
+  if(document.activeElement!==$('#themeHex'))$('#themeHex').value=accent;
+}
+let accentFrame=0;
+function setAccent(hex){
+  const next=normalizeHex(hex);if(!next)return;
+  accent=next;
+  // The colour picker fires on every pixel of movement: apply once per frame.
+  cancelAnimationFrame(accentFrame);
+  accentFrame=requestAnimationFrame(()=>{applyAccent(accent);renderSettings();});
+}
+
 /* ---------------- commands ---------------- */
 async function restartDailies(){
   if(!account||!db||restartBusy||restartQueued||state.scheduler.restartPending||!state.scheduler.enabled)return;
@@ -345,8 +373,8 @@ function apply(payload){
 }
 function link(online,text){
   $('#connection').textContent=text;
-  $('#connectionDot').classList.toggle('connected',online);
-  $('#connectionDot').classList.toggle('stale',!online);
+  for(const dot of [$('#connectionDot'),$('#connectionDotMobile')]){
+    dot.classList.toggle('connected',online);dot.classList.toggle('stale',!online);dot.title=text;}
   $('#heartbeat').textContent=latestHeartbeat?`heartbeat ${shortTime(latestHeartbeat)}`:'—';
 }
 async function refresh(){
@@ -400,7 +428,14 @@ $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previe
 $('#factoryForm').addEventListener('submit',startFactory);
 $('#factoryRefresh').addEventListener('click',refreshFactory);
 $('#jobList').addEventListener('click',e=>{const id=e.target.closest('[data-job]')?.dataset.job;if(id){state.selected=id;renderHistory();}});
-$('#logout').addEventListener('click',async()=>{if(db)await db.auth.signOut();showLogin();});
+const signOut=async()=>{if(db)await db.auth.signOut();showLogin();};
+$('#logout').addEventListener('click',signOut);
+$('#logoutMobile').addEventListener('click',signOut);
+$('#themeSwatches').addEventListener('click',e=>{const b=e.target.closest('.swatch');if(b)setAccent(b.dataset.hex);});
+$('#themePicker').addEventListener('input',e=>setAccent(e.target.value));
+$('#themeHex').addEventListener('input',e=>{const v=e.target.value.trim();setAccent(v.startsWith('#')?v:'#'+v);});
+$('#themeHex').addEventListener('blur',renderSettings);
+$('#themeReset').addEventListener('click',()=>setAccent(DEFAULT_ACCENT));
 $('#authForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!db)return showLogin('Supabase não configurado neste build.');
   const btn=$('#authSubmit');btn.disabled=true;$('#authError').textContent='';
@@ -417,7 +452,14 @@ setInterval(()=>{if(!account)return;refresh();
   if(state.view==='factory'||Date.now()-lastFactory>30000){lastFactory=Date.now();refreshFactory();}
   if(Date.now()-lastRestart>20000){lastRestart=Date.now();refreshRestart();}},10000);
 window.addEventListener('focus',()=>{if(account){refresh();refreshRestart();}});
-if(!db)showLogin('Supabase não configurado neste build.');
+if(import.meta.env.DEV&&location.hash.startsWith('#preview')){
+  // Local design preview only (npm run dev → /#preview). Not in production builds.
+  import('./preview-data.js').then(({previewPayload})=>{
+    account={id:'preview'};showApp();latestHeartbeat=new Date().toISOString();
+    link(true,'Worker online');apply(previewPayload());
+    const q=new URLSearchParams(location.hash.slice(9));if(q.get('accent'))accent=applyAccent('#'+q.get('accent'),{persist:false});if(q.get('view'))view(q.get('view'));
+  });
+}else if(!db)showLogin('Supabase não configurado neste build.');
 else{
   db.auth.onAuthStateChange(evt=>{if(evt==='SIGNED_OUT')showLogin();});
   db.auth.getSession().then(({data,error})=>{if(error)return showLogin('Sessão indisponível.');activate(data.session);})

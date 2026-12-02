@@ -2,45 +2,73 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0e1013">
-  <meta name="description" content="OGURI CRAP · centro de controle das dailies e da Factory.">
-  <title>OGURI CRAP — Control Deck</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1215">
+  <meta name="description" content="OGURI CRAP: centro de controle das dailies e da Factory.">
+  <title>OGURI CRAP</title>
   <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml">
+  <script>
+    // Apply the saved theme before first paint (no colour flash).
+    try{var a=localStorage.getItem('oguri-theme-v1');if(/^#[0-9a-f]{6}$/i.test(a||'')){var s=document.documentElement.style;s.setProperty('--accent',a);s.setProperty('--accent-text',a);}}catch(e){}
+  </script>
   <link rel="stylesheet" href="/src/styles.css">
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
 
-<!-- LOGIN -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mark" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+      <path class="ring" d="M51.5 14.5A26 26 0 1 1 30.5 6.1" stroke-width="1.6" opacity=".45"/>
+      <g stroke-width="2.4">
+        <path d="M26.6 17.2C25.4 12.4 27.2 7.9 31.8 5.6C34.2 9.4 34.4 13.6 32.9 17.2"/>
+        <path d="M35.4 17.6C35.6 14 37.4 11 40.6 9.4C41.8 12.6 41.4 15.8 39.8 18.6"/>
+        <path d="M32.9 17.2C39.4 17.4 44 21.6 44.6 27.6C44.8 29.4 45.8 30.8 47.4 32.2C48 32.8 47.8 33.6 47 33.8L44.9 34.4C45.4 35.6 45.2 36.6 44.4 37.2C45 38.2 44.8 39.4 43.8 40.2C42.4 41.2 40.2 41.2 38.4 40.8L37 47"/>
+        <path d="M43.2 23.4C38.8 23 35.4 25.6 34 30"/>
+        <path d="M26.6 17.2C18.6 19.4 14.2 26.6 13.6 36C13.2 42.6 11.2 48.4 6.8 53.4"/>
+        <path d="M31.2 24.4C25.8 29 24.6 36.2 25.4 43C26 48.4 23.6 53.2 18.8 57"/>
+      </g>
+    </symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-accounts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.8c1.8.7 3 2.4 3.5 5.2"/></symbol>
+    <symbol id="i-factory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l5 3V10l5 3V5h4l1 15z"/><path d="M3 20h18"/></symbol>
+    <symbol id="i-runs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 2"/></symbol>
+    <symbol id="i-diag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6 4 12 2.5-6H22"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+    <symbol id="i-carat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9.5 4 12 9l2.5-5M12 9v11" stroke-width="1.2"/></symbol>
+  </defs>
+</svg>
+
+<!-- Login -->
 <section class="auth" id="authScreen">
-  <form class="auth-card glass" id="authForm" autocomplete="on">
-    <div class="logo-lg"><img src="%BASE_URL%assets/knight.svg" alt="" width="54" height="58"></div>
-    <h1 class="brand-title">OGURI<span>CRAP</span></h1>
-    <p class="muted center">Centro de controle · acesso do proprietário</p>
+  <form class="auth-card" id="authForm" autocomplete="on">
+    <svg class="mark mark-draw" width="88" height="88" aria-hidden="true"><use href="#i-mark"/></svg>
+    <h1 class="wordmark">Oguri <b>Crap</b></h1>
+    <p class="muted center">Centro de controle das dailies e da Factory</p>
     <label class="field"><span>E-mail</span><input id="authEmail" type="email" autocomplete="username" required></label>
     <label class="field"><span>Senha</span><input id="authPassword" type="password" autocomplete="current-password" required></label>
-    <button class="btn primary wide" id="authSubmit" type="submit"><span>Entrar</span><i>→</i></button>
+    <button class="btn primary wide" id="authSubmit" type="submit">Entrar</button>
     <p class="auth-error" id="authError" role="alert"></p>
   </form>
 </section>
 
-<!-- APP -->
+<!-- App -->
 <div class="shell" id="shell" hidden>
-  <aside class="rail glass">
+  <aside class="rail">
     <div class="rail-brand">
-      <img src="%BASE_URL%assets/knight.svg" alt="" width="34" height="37">
-      <div><b>OGURI<span>CRAP</span></b><small>CONTROL DECK</small></div>
+      <svg class="mark" width="38" height="38" aria-hidden="true"><use href="#i-mark"/></svg>
+      <span class="wordmark small">Oguri <b>Crap</b></span>
     </div>
     <nav class="rail-nav" aria-label="Navegação">
-      <button class="nav active" data-view="overview" type="button"><i>◈</i><span>Painel</span></button>
-      <button class="nav" data-view="accounts" type="button"><i>◎</i><span>Contas</span></button>
-      <button class="nav" data-view="factory" type="button"><i>✦</i><span>Factory</span></button>
-      <button class="nav" data-view="runs" type="button"><i>◷</i><span>Histórico</span></button>
-      <button class="nav" data-view="diag" type="button"><i>⌬</i><span>Diagnóstico</span><em class="nav-alert" id="diagAlert" hidden></em></button>
+      <button class="nav active" data-view="overview" type="button" title="Painel"><svg><use href="#i-overview"/></svg><span>Painel</span></button>
+      <button class="nav" data-view="accounts" type="button" title="Contas"><svg><use href="#i-accounts"/></svg><span>Contas</span></button>
+      <button class="nav" data-view="factory" type="button" title="Factory"><svg><use href="#i-factory"/></svg><span>Factory</span></button>
+      <button class="nav" data-view="runs" type="button" title="Histórico"><svg><use href="#i-runs"/></svg><span>Histórico</span></button>
+      <button class="nav" data-view="diag" type="button" title="Diagnóstico"><svg><use href="#i-diag"/></svg><span>Diagnóstico</span><em class="nav-alert" id="diagAlert" hidden></em></button>
+      <button class="nav" data-view="settings" type="button" title="Ajustes"><svg><use href="#i-settings"/></svg><span>Ajustes</span></button>
     </nav>
     <div class="rail-foot">
-      <div class="link-state"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div>
+      <div class="link-state" title="Conexão com o worker"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div>
       <small class="mono" id="heartbeat">—</small>
       <button class="btn ghost small" id="logout" type="button">Sair</button>
     </div>
@@ -48,69 +76,76 @@
 
   <main class="stage">
     <header class="topbar">
-      <div>
-        <span class="kicker" id="currentViewName">PAINEL</span>
+      <div class="title-block">
+        <h1 id="currentViewName">Painel</h1>
         <span class="clock mono" id="clock">—</span>
       </div>
-      <div class="carat-chip glass" title="Carats ganhos pelas dailies">
-        <span class="carat-mark" id="caratIcon" aria-hidden="true">◆</span>
-        <strong class="mono" id="caratCount">0</strong><small id="caratRate">+0/min</small>
+      <div class="row gap">
+        <div class="carat-chip" title="Carats ganhos pelas dailies">
+          <svg class="carat-mark" id="caratIcon" aria-hidden="true"><use href="#i-carat"/></svg>
+          <strong class="num" id="caratCount">0</strong><small id="caratRate">+0/min</small>
+        </div>
+        <i class="dot mobile-only" id="connectionDotMobile" title="Conexão com o worker"></i>
+        <button class="btn ghost small mobile-only" id="logoutMobile" type="button">Sair</button>
       </div>
     </header>
 
-    <!-- OVERVIEW -->
+    <!-- Overview -->
     <section class="view visible" id="view-overview">
-      <div class="hero">
-        <div class="status-card glass">
+      <div class="ov">
+        <section class="card status-card">
           <div class="status-top">
-            <span class="pill" id="jobLabel">PRONTO</span>
-            <span class="chip mono" id="nextReset">RESET · 12:00 BRT</span>
+            <span class="pill" id="jobLabel">Pronto</span>
+            <span class="chip mono" id="nextReset">Reset 12:00 BRT</span>
           </div>
-          <h1 id="runStatus">Aguardando</h1>
+          <h2 class="status-title" id="runStatus">Aguardando</h2>
           <p id="progressPhase" class="phase">—</p>
-          <div class="progress-line"><div class="bar big"><i id="progressFill"></i></div><strong class="mono" id="progressPercent">0%</strong><small class="mono muted" id="countProcessed">0/0</small></div>
-          <button class="btn primary" id="restartDailies" type="button"><span id="restartButtonLabel">Reiniciar dailies</span></button>
-        </div>
-        <div class="metrics">
-          <div class="metric glass"><small>Contas ativas</small><strong class="mono" id="countAccounts">—</strong></div>
-          <div class="metric glass ok"><small>Concluídas</small><strong class="mono" id="countGood">—</strong></div>
-          <div class="metric glass warn"><small>Parciais</small><strong class="mono" id="countPartial">—</strong></div>
-          <div class="metric glass err"><small>Falhas</small><strong class="mono" id="countFailed">—</strong></div>
-        </div>
-      </div>
-
-      <div class="alert glass" id="issueBanner" hidden></div>
-
-      <div class="cols">
-        <section class="panel glass">
-          <header class="panel-head"><h2>Conta em execução</h2><span class="chip mono" id="liveIndex">—</span></header>
-          <div id="liveAccount" class="live"></div>
+          <div class="track" id="progressTrack" aria-hidden="true">
+            <div class="track-lane"><i id="progressFill"></i></div>
+            <div class="track-runner" id="progressRunner"><b></b></div>
+          </div>
+          <div class="status-foot">
+            <div class="readout"><strong class="num" id="progressPercent">0%</strong><small class="mono" id="countProcessed">0/0</small></div>
+            <button class="btn primary" id="restartDailies" type="button"><span id="restartButtonLabel">Reiniciar dailies</span></button>
+          </div>
         </section>
-        <section class="panel glass">
-          <header class="panel-head"><h2>Fila do ciclo</h2><input class="search" id="queueFilter" placeholder="filtrar…" aria-label="Filtrar fila"></header>
-          <div id="overviewAccounts" class="queue"></div>
+        <div class="metrics">
+          <div class="metric"><small>Contas ativas</small><strong class="num" id="countAccounts">—</strong></div>
+          <div class="metric ok"><small>Concluídas</small><strong class="num" id="countGood">—</strong></div>
+          <div class="metric warn"><small>Parciais</small><strong class="num" id="countPartial">—</strong></div>
+          <div class="metric err"><small>Falhas</small><strong class="num" id="countFailed">—</strong></div>
+        </div>
+        <div class="alert" id="issueBanner" hidden></div>
+        <section class="card live-card">
+          <header class="card-head"><h3>Conta em execução</h3><span class="chip mono" id="liveIndex">—</span></header>
+          <div id="liveAccount" class="live"></div>
+          <div class="live-feed"><h4>Atividade recente</h4><pre class="log mini scroll" id="liveLog">Sem atividades.</pre></div>
+        </section>
+        <section class="card queue-card">
+          <header class="card-head"><h3>Fila do ciclo</h3><input class="search" id="queueFilter" placeholder="Filtrar por nome" aria-label="Filtrar fila"></header>
+          <div id="overviewAccounts" class="queue scroll"></div>
         </section>
       </div>
     </section>
 
-    <!-- ACCOUNTS -->
+    <!-- Accounts -->
     <section class="view" id="view-accounts">
-      <section class="panel glass">
-        <header class="panel-head">
-          <h2>Contas <small class="muted" id="accountCount"></small></h2>
-          <div class="row gap"><input class="search" id="accountFilter" placeholder="nome ou trainer id…" aria-label="Buscar contas">
+      <section class="card">
+        <header class="card-head">
+          <h3>Contas <small class="muted" id="accountCount"></small></h3>
+          <div class="row gap"><input class="search" id="accountFilter" placeholder="Nome ou trainer ID" aria-label="Buscar contas">
           <select id="accountScope" class="search" aria-label="Filtro"><option value="all">Todas</option><option value="on">Ativas</option><option value="off">Inativas</option><option value="pending">Pendentes</option></select></div>
         </header>
-        <p class="muted small">O switch controla apenas a participação nas dailies. Contas "pendentes" são criações da Factory ainda não confirmadas.</p>
-        <div id="accountsList" class="acct-grid"></div>
+        <p class="muted small">O switch só controla se a conta entra nas dailies. Contas pendentes são criações da Factory ainda não confirmadas.</p>
+        <div id="accountsList" class="acct-grid scroll tall"></div>
       </section>
     </section>
 
-    <!-- FACTORY -->
+    <!-- Factory -->
     <section class="view" id="view-factory">
-      <div class="cols">
-        <section class="panel glass">
-          <header class="panel-head"><h2>Novo lote</h2><span class="chip">50/h máx.</span></header>
+      <div class="grid-3">
+        <section class="card">
+          <header class="card-head"><h3>Novo lote</h3><span class="chip">até 50/h</span></header>
           <form id="factoryForm" class="form">
             <div class="form-row">
               <label class="field"><span>Prefixo</span><input id="factoryPrefix" value="Oguri" maxlength="15" required></label>
@@ -121,63 +156,87 @@
             <div class="preview mono" id="factoryPreview">—</div>
             <small id="factoryValidation" class="validation"></small>
             <label class="check"><input id="factoryAck" type="checkbox"> Entendo que a Factory troca o vínculo Steam durante a criação.</label>
-            <button class="btn primary wide" id="factoryStartButton" type="submit"><i>✦</i><span>Criar lote</span></button>
+            <button class="btn primary wide" id="factoryStartButton" type="submit">Criar lote</button>
           </form>
         </section>
-        <section class="panel glass">
-          <header class="panel-head"><h2>Lote atual</h2><span class="pill" id="factoryCurrentBadge">—</span></header>
+        <section class="card">
+          <header class="card-head"><h3>Lote atual</h3><span class="pill" id="factoryCurrentBadge">—</span></header>
           <div class="fac-stats">
-            <div><small>Criadas</small><strong class="mono" id="factoryCreated">0</strong></div>
-            <div><small>Ignoradas</small><strong class="mono" id="factorySkipped">0</strong></div>
-            <div><small>Processadas</small><strong class="mono" id="factoryProcessed">0/0</strong></div>
+            <div><small>Criadas</small><strong class="num" id="factoryCreated">0</strong></div>
+            <div><small>Ignoradas</small><strong class="num" id="factorySkipped">0</strong></div>
+            <div><small>Processadas</small><strong class="num" id="factoryProcessed">0/0</strong></div>
           </div>
           <div class="bar"><i id="factoryProgressBar"></i></div>
-          <p><b id="factoryNow">—</b><br><span class="muted" id="factoryPhase">—</span></p>
+          <p class="fac-now"><b id="factoryNow">—</b><span class="muted" id="factoryPhase">—</span></p>
           <pre class="log" id="factoryEvents">Sem atividades.</pre>
         </section>
+        <section class="card">
+          <header class="card-head"><h3>Lotes recentes</h3><button class="btn ghost small" id="factoryRefresh" type="button">Atualizar</button></header>
+          <div id="factoryJobList" class="list scroll"></div>
+        </section>
       </div>
-      <section class="panel glass">
-        <header class="panel-head"><h2>Lotes recentes</h2><button class="btn ghost small" id="factoryRefresh" type="button">Atualizar</button></header>
-        <div id="factoryJobList" class="list"></div>
-      </section>
     </section>
 
-    <!-- HISTORY -->
+    <!-- History -->
     <section class="view" id="view-runs">
-      <div class="cols wide-right">
-        <section class="panel glass">
-          <header class="panel-head"><h2>Execuções</h2><div class="row gap"><button class="btn ghost small" id="refreshHistory" type="button">Atualizar</button><button class="btn ghost small danger" id="clearHistory" type="button">Limpar</button></div></header>
-          <div id="jobList" class="list"></div>
+      <div class="split">
+        <section class="card">
+          <header class="card-head"><h3>Execuções</h3><div class="row gap"><button class="btn ghost small" id="refreshHistory" type="button">Atualizar</button><button class="btn ghost small danger" id="clearHistory" type="button">Limpar</button></div></header>
+          <div id="jobList" class="list scroll tall"></div>
         </section>
-        <section class="panel glass">
+        <section class="card">
           <div id="jobDetails"></div>
         </section>
       </div>
     </section>
 
-    <!-- DIAGNOSTICS -->
+    <!-- Diagnostics -->
     <section class="view" id="view-diag">
-      <div class="cols">
-        <section class="panel glass">
-          <header class="panel-head"><h2>Prontidão do worker</h2><span class="pill" id="health">—</span></header>
+      <div class="grid-3">
+        <section class="card">
+          <header class="card-head"><h3>Prontidão do worker</h3><span class="pill" id="health">—</span></header>
           <div id="readinessList" class="kv"></div>
         </section>
-        <section class="panel glass">
-          <header class="panel-head"><h2>Agendador</h2></header>
+        <section class="card">
+          <header class="card-head"><h3>Agendador</h3></header>
           <div id="schedulerList" class="kv"></div>
         </section>
+        <section class="card">
+          <header class="card-head"><h3>Falhas do último ciclo</h3></header>
+          <div id="failureList" class="list scroll"></div>
+        </section>
       </div>
-      <section class="panel glass">
-        <header class="panel-head"><h2>Falhas do último ciclo</h2><small class="muted">diagnóstico bruto, sem segredos</small></header>
-        <div id="failureList" class="list"></div>
-      </section>
-      <section class="panel glass">
-        <header class="panel-head"><h2>Atividade</h2></header>
+      <section class="card">
+        <header class="card-head"><h3>Atividade do worker</h3></header>
         <pre class="log tall" id="logOutput">Sem atividades.</pre>
       </section>
     </section>
+
+    <!-- Settings -->
+    <section class="view" id="view-settings">
+      <div class="settings">
+        <section class="card theme-card">
+          <header class="card-head"><h3>Cor do tema</h3><button class="btn ghost small" id="themeReset" type="button">Restaurar padrão</button></header>
+          <p class="muted small">O painel continua escuro. A cor escolhida aparece nos detalhes, no logo e no ícone da aba, e fica salva neste navegador.</p>
+          <div class="swatches" id="themeSwatches" role="radiogroup" aria-label="Cores prontas"></div>
+          <div class="custom-color">
+            <label class="picker"><input type="color" id="themePicker" aria-label="Escolher cor personalizada"><span>Cor personalizada</span></label>
+            <label class="field hex"><span>Hex</span><input id="themeHex" class="mono" maxlength="7" spellcheck="false" autocomplete="off"></label>
+          </div>
+        </section>
+        <section class="card theme-preview" aria-label="Prévia do tema">
+          <svg class="mark big" width="140" height="140" aria-hidden="true"><use href="#i-mark"/></svg>
+          <span class="wordmark">Oguri <b>Crap</b></span>
+          <div class="preview-bits">
+            <span class="pill running">Executando</span>
+            <label class="switch"><input type="checkbox" checked tabindex="-1" aria-hidden="true"><span></span></label>
+            <button class="btn primary small" type="button" tabindex="-1">Ação</button>
+          </div>
+        </section>
+      </div>
+    </section>
   </main>
 </div>
-<div class="toast glass" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
