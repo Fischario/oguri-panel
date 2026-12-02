@@ -40,6 +40,13 @@ let factoryRuns=[],factoryBusy=false,factoryStartChanged=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
 let caratTarget=0,caratVisible=null,caratTimer=null;
 const openItems=new Set();
+const qSource={o:new Map(),h:new Map()};
+const LIST_CAP=250;
+// Skip DOM work when nothing changed (big lists made every poll janky).
+const htmlCache=new Map();
+function setHTML(sel,html){if(htmlCache.get(sel)===html)return;htmlCache.set(sel,html);$(sel).innerHTML=html;}
+const qItem=(a,p,phase)=>{const k=`${p}${a.index}`;return `<button type="button" class="q-item" data-q="${safe(k)}"><span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}</b><small>${safe(phase)}</small></div>${pill(a.status)}${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;};
+const debounce=(fn,ms=150)=>{let t;return(...x)=>{clearTimeout(t);t=setTimeout(()=>fn(...x),ms);};};
 
 const PENDING_KEY='oguri-daily-switch-pending-v2';
 const pendingToggles=(()=>{try{const raw=JSON.parse(sessionStorage.getItem(PENDING_KEY)||'[]');const cut=Date.now()-90000;
@@ -57,18 +64,16 @@ function setCarats(data,first=false){
   state.carats=data||state.carats;
   const target=Math.max(0,Math.floor(Number(state.carats.totalEarned)||0));
   $('#caratRate').textContent=`+${Number(state.carats.ratePerMinute||0).toLocaleString('pt-BR',{maximumFractionDigits:1})}/min`;
-  caratTarget=target;
-  if(first||caratVisible===null||target<caratVisible||matchMedia('(prefers-reduced-motion: reduce)').matches){
-    caratVisible=target;$('#caratCount').textContent=target.toLocaleString('pt-BR');return;}
-  if(caratTimer)return;
-  caratTimer=setInterval(()=>{
-    if(caratVisible>=caratTarget){clearInterval(caratTimer);caratTimer=null;return;}
-    caratVisible+=Math.max(1,Math.ceil((caratTarget-caratVisible)/40));
-    $('#caratCount').textContent=caratVisible.toLocaleString('pt-BR');
-    const icon=$('#caratIcon');icon.classList.remove('bounce');void icon.getBoundingClientRect();icon.classList.add('bounce');
-  },30);
+  const el=$('#caratCount');
+  if(first||caratVisible===null||target<=caratVisible||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    caratVisible=target;el.textContent=target.toLocaleString('pt-BR');return;}
+  cancelAnimationFrame(caratTimer);
+  const from=caratVisible,start=performance.now(),dur=900;
+  const step=now=>{const t=Math.min(1,(now-start)/dur),v=Math.round(from+(target-from)*(1-(1-t)**3));
+    if(v!==caratVisible){caratVisible=v;el.textContent=v.toLocaleString('pt-BR');}
+    if(t<1)caratTimer=requestAnimationFrame(step);};
+  caratTimer=requestAnimationFrame(step);
 }
-
 function view(name){
   state.view=name;
   $$('.view').forEach(e=>e.classList.toggle('visible',e.id===`view-${name}`));
@@ -94,8 +99,7 @@ function renderOverview(){
   const running=job?.status==='running';
   const live=running?(job.progress?.percent||0)/100:0;
   const percent=total?Math.min(100,Math.round((processed+live)/total*100)):0;
-  $('#ring').style.setProperty('--p',percent);
-  $('#ring').classList.toggle('active',running);
+  $('#progressFill').style.transform=`scaleX(${percent/100})`;
   $('#progressPercent').textContent=`${percent}%`;
 
   const issues=state.readiness.blockedReasons||[];
@@ -129,15 +133,15 @@ function renderOverview(){
   // Live account
   const now=running?accounts.find(a=>a.status==='running')||accounts.at(-1):accounts.at(-1);
   $('#liveIndex').textContent=now?`${now.index}/${now.total}`:'—';
-  $('#liveAccount').innerHTML=now?`<div class="live-name"><strong>${safe(now.label)}</strong>${pill(now.status)}</div>
-    <div class="bar"><i style="width:${Number(now.percent)||0}%"></i></div><small class="muted">${safe(now.phase||'')}</small>${stagesMarkup(now)}`:
-    '<p class="empty">Nenhuma conta processada neste ciclo.</p>';
+  setHTML('#liveAccount',now?`<div class="live-name"><strong>${safe(now.label)}</strong>${pill(now.status)}</div>
+    <div class="bar"><i style="transform:scaleX(${(Number(now.percent)||0)/100})"></i></div><small class="muted">${safe(now.phase||'')}</small>${stagesMarkup(now)}`:
+    '<p class="empty">Nenhuma conta processada neste ciclo.</p>');
 
   const term=$('#queueFilter').value.trim().toLowerCase();
   const list=accounts.filter(a=>!term||String(a.label).toLowerCase().includes(term)).slice().reverse();
-  $('#overviewAccounts').innerHTML=list.length?list.map(a=>`<button type="button" class="q-item ${openItems.has(`o${a.index}`)?'open':''}" data-q="o${safe(a.index)}">
-    <span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}</b><small>${safe(shortPhase(a.phase||'',80))}</small></div>${pill(a.status)}
-    <div class="q-detail">${stagesMarkup(a)}</div></button>`).join(''):'<p class="empty">Fila vazia.</p>';
+  qSource.o=new Map(list.map(a=>[`o${a.index}`,a]));
+  setHTML('#overviewAccounts',list.length?list.slice(0,LIST_CAP).map(a=>qItem(a,'o',shortPhase(a.phase||'',80))).join('')+
+    (list.length>LIST_CAP?`<p class="more-note">+${list.length-LIST_CAP} contas · use o filtro</p>`:''):'<p class="empty">Fila vazia.</p>');
 }
 
 /* ---------------- accounts ---------------- */
@@ -150,12 +154,12 @@ function renderAccounts(){
     if(scope==='pending')return a.available===false; return true;
   });
   $('#accountCount').textContent=`· ${list.length} de ${state.accounts.length}`;
-  $('#accountsList').innerHTML=list.length?list.map(a=>{
+  setHTML('#accountsList',list.length?list.slice(0,600).map(a=>{
     const pending=pendingToggles.has(String(a.trainer_id)),available=a.available!==false;
     const tag=!available?'<span class="tag" style="color:var(--warn)">pendente</span>':pending?'<span class="tag" style="color:var(--cyan)">na fila</span>':'';
     return `<div class="acct ${a.enabled?'':'off'}"><div><b>${safe(a.label)}</b><small>${safe(a.trainer_id)}</small> ${tag}</div>
       <label class="switch"><input class="account-toggle" type="checkbox" data-trainer-id="${safe(a.trainer_id)}" ${a.enabled?'checked':''} ${pending||!available?'disabled':''} aria-label="Dailies de ${safe(a.label)}"><span></span></label></div>`;
-  }).join(''):'<p class="empty">Nenhuma conta encontrada.</p>';
+  }).join('')+(list.length>600?`<p class="more-note">+${list.length-600} contas · use a busca</p>`:''):'<p class="empty">Nenhuma conta encontrada.</p>');
 }
 async function toggleAccount(event){
   const el=event.target.closest('.account-toggle');
@@ -170,22 +174,23 @@ async function toggleAccount(event){
     await refresh();
   }catch(error){
     if(pendingToggles.get(id)===entry)pendingToggles.delete(id);
-    persistToggles();toast(`Não foi possível alterar a conta (${error?.code||error?.message||'erro'}).`);renderAccounts();
+    persistToggles();htmlCache.delete('#accountsList');toast(`Não foi possível alterar a conta (${error?.code||error?.message||'erro'}).`);renderAccounts();
   }
 }
 
 /* ---------------- history ---------------- */
 function renderHistory(){
   if(!state.selected||!state.jobs.some(j=>j.id===state.selected))state.selected=state.jobs[0]?.id||null;
-  $('#jobList').innerHTML=state.jobs.length?state.jobs.map(j=>{
+  setHTML('#jobList',state.jobs.length?state.jobs.map(j=>{
     const acc=j.accounts||[];const ok=acc.filter(a=>a.status==='done').length;
     return `<button type="button" class="job ${j.id===state.selected?'active':''}" data-job="${safe(j.id)}"><b>${safe(fmtTime(j.startedAt||j.createdAt))}</b>${pill(j.status)}<small>${acc.length} contas · ${ok} ok</small></button>`;
-  }).join(''):'<p class="empty">Nenhuma execução registrada.</p>';
+  }).join(''):'<p class="empty">Nenhuma execução registrada.</p>');
   const job=state.jobs.find(j=>j.id===state.selected);
-  $('#jobDetails').innerHTML=job?`<div class="det-head"><h3>Dailies · ${safe(fmtTime(job.startedAt||job.createdAt))}</h3>${pill(job.status)}</div>
+  setHTML('#jobDetails',job?`<div class="det-head"><h3>Dailies · ${safe(fmtTime(job.startedAt||job.createdAt))}</h3>${pill(job.status)}</div>
     ${job.error?`<p class="err-line">${safe(job.error)}</p>`:''}
-    <div class="list">${(job.accounts||[]).map(a=>`<button type="button" class="q-item ${openItems.has(`h${a.index}`)?'open':''}" data-q="h${safe(a.index)}"><span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}</b><small>${safe(a.phase||'')}</small></div>${pill(a.status)}<div class="q-detail">${stagesMarkup(a)}</div></button>`).join('')||'<p class="empty">Sem contas.</p>'}</div>`:
-    '<p class="empty">Selecione uma execução.</p>';
+    <div class="list">${(()=>{const acc=job.accounts||[];qSource.h=new Map(acc.map(a=>[`h${a.index}`,a]));
+      return acc.slice(0,LIST_CAP).map(a=>qItem(a,'h',a.phase||'')).join('')+(acc.length>LIST_CAP?`<p class="more-note">+${acc.length-LIST_CAP} contas</p>`:'')||'<p class="empty">Sem contas.</p>';})()}</div>`:
+    '<p class="empty">Selecione uma execução.</p>');
 }
 
 /* ---------------- diagnostics ---------------- */
@@ -351,7 +356,8 @@ async function refresh(){
     const {data,error}=await db.from('oguri_monitor_state').select('payload,heartbeat_at').eq('id',1).maybeSingle();
     if(error)throw error;
     if(data?.payload){
-      latestHeartbeat=data.heartbeat_at;apply(data.payload);
+      const changed=data.heartbeat_at!==latestHeartbeat;
+      latestHeartbeat=data.heartbeat_at;if(changed)apply(data.payload);
       const age=Date.now()-Date.parse(latestHeartbeat);
       link(age<135000,age<135000?'Worker online':`Sem sinal há ${Math.round(age/60000)} min`);
     }else link(false,'Aguardando worker');
@@ -375,14 +381,17 @@ async function activate(session){
 /* ---------------- wiring ---------------- */
 $$('.nav').forEach(b=>b.addEventListener('click',()=>view(b.dataset.view)));
 const toggleQ=e=>{const item=e.target.closest('.q-item');if(!item)return;const k=item.dataset.q;
-  if(item.classList.toggle('open'))openItems.add(k);else openItems.delete(k);};
+  const open=!openItems.has(k);if(open)openItems.add(k);else openItems.delete(k);
+  const box=item.querySelector('.q-detail');
+  if(open&&!box){const a=qSource[k[0]]?.get(k);if(a)item.insertAdjacentHTML('beforeend',`<div class="q-detail">${stagesMarkup(a)}</div>`);}
+  else if(!open&&box)box.remove();};
 $('#overviewAccounts').addEventListener('click',toggleQ);
 $('#jobDetails').addEventListener('click',toggleQ);
-$('#queueFilter').addEventListener('input',renderOverview);
+$('#queueFilter').addEventListener('input',debounce(renderOverview));
 $('#restartDailies').addEventListener('click',restartDailies);
 $('#clearHistory').addEventListener('click',clearHistory);
 $('#refreshHistory').addEventListener('click',refresh);
-$('#accountFilter').addEventListener('input',renderAccounts);
+$('#accountFilter').addEventListener('input',debounce(renderAccounts));
 $('#accountScope').addEventListener('change',renderAccounts);
 $('#accountsList').addEventListener('change',toggleAccount);
 $('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});

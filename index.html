@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#05070d">
+  <meta name="theme-color" content="#0e1013">
   <meta name="description" content="OGURI CRAP · centro de controle das dailies e da Factory.">
   <title>OGURI CRAP — Control Deck</title>
   <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml">
@@ -11,7 +11,6 @@
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
-<div class="space" aria-hidden="true"><div class="grid-floor"></div><div class="glow g1"></div><div class="glow g2"></div></div>
 
 <!-- LOGIN -->
 <section class="auth" id="authScreen">
@@ -54,7 +53,7 @@
         <span class="clock mono" id="clock">—</span>
       </div>
       <div class="carat-chip glass" title="Carats ganhos pelas dailies">
-        <svg viewBox="0 0 24 24" width="22" height="22" id="caratIcon" aria-hidden="true"><path d="M12 2 4 9l8 13 8-13-8-7Z" fill="url(#cg)"/><path d="M4 9h16M12 2l-3 7 3 13 3-13-3-7" stroke="#cff7ff" stroke-width=".8" fill="none" opacity=".7"/><defs><linearGradient id="cg" x1="4" y1="2" x2="20" y2="22"><stop stop-color="#7cf4ff"/><stop offset="1" stop-color="#8b5cff"/></linearGradient></defs></svg>
+        <span class="carat-mark" id="caratIcon" aria-hidden="true">◆</span>
         <strong class="mono" id="caratCount">0</strong><small id="caratRate">+0/min</small>
       </div>
     </header>
@@ -62,19 +61,15 @@
     <!-- OVERVIEW -->
     <section class="view visible" id="view-overview">
       <div class="hero">
-        <div class="ring-card glass">
-          <div class="ring" id="ring" style="--p:0">
-            <div class="ring-inner"><strong class="mono" id="progressPercent">0%</strong><small id="countProcessed">0/0</small></div>
-          </div>
-          <div class="ring-info">
+        <div class="status-card glass">
+          <div class="status-top">
             <span class="pill" id="jobLabel">PRONTO</span>
-            <h1 id="runStatus">Aguardando</h1>
-            <p id="progressPhase" class="phase">—</p>
-            <div class="row gap">
-              <button class="btn primary" id="restartDailies" type="button"><i>↻</i><span id="restartButtonLabel">Reiniciar dailies</span></button>
-              <span class="chip mono" id="nextReset">RESET · 12:00 BRT</span>
-            </div>
+            <span class="chip mono" id="nextReset">RESET · 12:00 BRT</span>
           </div>
+          <h1 id="runStatus">Aguardando</h1>
+          <p id="progressPhase" class="phase">—</p>
+          <div class="progress-line"><div class="bar big"><i id="progressFill"></i></div><strong class="mono" id="progressPercent">0%</strong><small class="mono muted" id="countProcessed">0/0</small></div>
+          <button class="btn primary" id="restartDailies" type="button"><span id="restartButtonLabel">Reiniciar dailies</span></button>
         </div>
         <div class="metrics">
           <div class="metric glass"><small>Contas ativas</small><strong class="mono" id="countAccounts">—</strong></div>
