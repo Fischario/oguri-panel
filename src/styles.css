@@ -280,6 +280,54 @@ select.search{width:auto}
 .toast{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translate(-50%,12px);opacity:0;padding:10px 16px;transition:opacity .2s,transform .2s;pointer-events:none;z-index:20;max-width:min(520px,90vw);background:var(--panel2);border:1px solid var(--line2);border-left:3px solid var(--accent);border-radius:var(--r)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* fit-to-window (tablet and up): the app is exactly one screen tall. The page
+   never scrolls; long lists and logs scroll inside their own cards. */
+@media (min-width:640px){
+  .shell{height:100dvh;min-height:0;overflow:hidden}
+  .stage{height:100dvh;grid-template-rows:auto minmax(0,1fr);padding-bottom:var(--pad);overflow:hidden}
+  .view.visible{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;align-content:start}
+
+  /* overview: the bottom row takes whatever height is left */
+  #view-overview.visible{overflow:hidden}
+  .ov{height:100%;min-height:0;grid-template-rows:auto auto auto auto minmax(0,1fr)}
+  .live-card,.queue-card{min-height:0;overflow:hidden}
+  .queue-card{grid-template-rows:auto minmax(0,1fr)}
+  .queue-card .queue{max-height:none;min-height:0}
+  .live-card{grid-template-rows:auto auto minmax(0,1fr)}
+  .live{min-height:0;overflow:auto;scrollbar-width:thin}
+  .live-feed{grid-template-rows:auto minmax(0,1fr);height:100%;min-height:0}
+  .log.mini{max-height:none;min-height:60px;height:100%}
+
+  /* single-list views fill the screen too */
+  #view-accounts .card-head>.row{flex-wrap:nowrap}
+  #view-accounts>.card{height:100%;min-height:0;grid-template-rows:auto auto minmax(0,1fr)}
+  #view-runs .split{height:100%;min-height:0}
+  #view-runs .split>.card{min-height:0;overflow:hidden}
+  #view-runs .split>.card:first-child{grid-template-rows:auto minmax(0,1fr)}
+  #view-runs #jobDetails{min-height:0;overflow:auto;scrollbar-width:thin}
+  #view-accounts .scroll.tall,#view-runs .scroll.tall,#jobDetails .list{max-height:none;min-height:0}
+}
+@media (min-width:640px) and (max-height:620px){
+  /* very short windows: let the overview scroll instead of crushing it */
+  #view-overview.visible{overflow:auto}
+  .ov{height:auto}.log.mini{height:auto;max-height:220px}.queue-card .queue{max-height:320px}
+}
+@container (max-width:859px){
+  /* single column: too much stacked content for one screen, scroll the view */
+  #view-overview.visible{overflow:auto}
+  .ov{height:auto;grid-template-rows:none}
+  .log.mini{height:auto;max-height:220px}
+  .queue-card .queue{max-height:min(480px,60dvh)}
+}
+@container (min-width:860px){
+  .ov{grid-template-rows:auto auto minmax(0,1fr)}
+  .ov:has(#issueBanner[hidden]){grid-template-areas:"status metrics" "live queue";grid-template-rows:auto minmax(0,1fr)}
+}
+@container (min-width:1750px){
+  .ov{grid-template-rows:auto auto minmax(0,1fr)}
+  .ov:has(#issueBanner[hidden]){grid-template-areas:"status metrics queue" "live live queue";grid-template-rows:auto minmax(0,1fr)}
+}
+
 /* tablet: icon rail */
 @media (max-width:999px){
   .shell{grid-template-columns:72px minmax(0,1fr)}
