@@ -30,8 +30,17 @@
   </defs>
 </svg>
 
+<!-- Carregando (enquanto a sessão salva é conferida) -->
+<div class="boot" id="bootScreen" role="status" aria-live="polite">
+  <div class="boot-spin">
+    <svg class="boot-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/></svg>
+    <svg class="mark" width="72" height="72" aria-hidden="true"><use href="#i-mark"/></svg>
+  </div>
+  <span class="sr-only">Carregando painel</span>
+</div>
+
 <!-- Login -->
-<section class="auth" id="authScreen">
+<section class="auth" id="authScreen" hidden>
   <form class="auth-card" id="authForm" autocomplete="on">
     <svg class="mark mark-in" width="96" height="96" aria-hidden="true"><use href="#i-mark"/></svg>
     <h1 class="wordmark">Oguri <b>Crap</b></h1>

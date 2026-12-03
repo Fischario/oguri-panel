@@ -441,15 +441,16 @@ async function refresh(){
 }
 
 /* ---------------- auth ---------------- */
-function showLogin(msg=''){account=null;$('#shell').hidden=true;$('#authScreen').hidden=false;$('#authError').textContent=msg;}
-function showApp(){$('#authError').textContent='';$('#shell').hidden=false;$('#authScreen').hidden=true;}
+function hideBoot(){const b=$('#bootScreen');if(!b||b.hidden)return;b.classList.add('out');setTimeout(()=>{b.hidden=true;},260);}
+function showLogin(msg=''){account=null;hideBoot();$('#shell').hidden=true;$('#authScreen').hidden=false;$('#authError').textContent=msg;}
+function showApp(){hideBoot();$('#authError').textContent='';$('#shell').hidden=false;$('#authScreen').hidden=true;}
 async function activate(session){
   if(!session?.user){showLogin();return;}
   try{
     const {data,error}=await db.from('oguri_owner_access').select('user_id').eq('user_id',session.user.id).maybeSingle();
     if(error)throw error;
     if(!data)throw new Error('Este usuário não possui acesso ao painel.');
-    account=session.user;showApp();await refresh();await refreshFactory();await refreshRestart();
+    account=session.user;await refresh().catch(()=>{});showApp();await refreshFactory();await refreshRestart();
   }catch(e){await db.auth.signOut();showLogin(e.message||'Acesso indisponível.');}
 }
 
