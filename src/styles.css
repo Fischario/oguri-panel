@@ -190,7 +190,12 @@ select.search{width:auto}
 .stage-cell.err{border-left-color:var(--err)} .stage-cell.err span{color:var(--err)}
 
 .bar{height:6px;border-radius:99px;background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
-.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);transition:transform .5s ease-out,width .5s ease-out;will-change:transform}
+.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);transition:transform 1.1s cubic-bezier(.22,.8,.24,1),width 1.1s cubic-bezier(.22,.8,.24,1);will-change:transform}
+/* running bars: soft gradient fill and a light sheen sweeping across it */
+.live-bar{height:8px}
+.live-bar i,#factoryProgressBar{position:relative;overflow:hidden;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 55%,transparent),var(--accent))}
+.live-bar.running i::after,.bar.running #factoryProgressBar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(255 255 255 / .28),transparent);transform:translateX(-100%);animation:bar-sheen 1.8s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes bar-sheen{to{transform:translateX(100%)}}
 #factoryProgressBar{transform:none;width:0}
 
 /* lists grow with the screen height instead of a fixed box */

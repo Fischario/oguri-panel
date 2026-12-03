@@ -59,7 +59,7 @@
       <button class="nav" data-view="settings" type="button" title="Ajustes"><svg><use href="#i-settings"/></svg><span>Ajustes</span></button>
     </nav>
     <div class="rail-foot">
-      <div class="link-state" title="Conexão com o worker"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div>
+      <div class="link-state" title="Conexão"><i class="dot" id="connectionDot"></i><span id="connection">Conectando…</span></div>
       <small class="mono" id="heartbeat">—</small>
       <button class="btn ghost small" id="logout" type="button">Sair</button>
     </div>
@@ -76,7 +76,7 @@
           <svg class="carat-mark" id="caratIcon" aria-hidden="true"><use href="#i-carat"/></svg>
           <strong class="num" id="caratCount">0</strong><small id="caratRate">+0/min</small>
         </div>
-        <i class="dot mobile-only" id="connectionDotMobile" title="Conexão com o worker"></i>
+        <i class="dot mobile-only" id="connectionDotMobile" title="Conexão"></i>
         <button class="btn ghost small mobile-only" id="logoutMobile" type="button">Sair</button>
       </div>
     </header>
@@ -109,7 +109,11 @@
         <div class="alert" id="issueBanner" hidden></div>
         <section class="card live-card">
           <header class="card-head"><h3>Conta em execução</h3><span class="chip mono" id="liveIndex">—</span></header>
-          <div id="liveAccount" class="live"></div>
+          <div id="liveAccount" class="live">
+            <div id="liveHead"></div>
+            <div class="bar live-bar" id="liveBarWrap" hidden><i id="liveBar"></i></div>
+            <div id="liveBody" class="live"></div>
+          </div>
           <div class="live-feed"><h4>Atividade recente</h4><pre class="log mini scroll" id="liveLog">Sem atividades.</pre></div>
         </section>
         <section class="card queue-card">
@@ -185,7 +189,7 @@
     <section class="view" id="view-diag">
       <div class="grid-3">
         <section class="card">
-          <header class="card-head"><h3>Prontidão do worker</h3><span class="pill" id="health">—</span></header>
+          <header class="card-head"><h3>Prontidão</h3><span class="pill" id="health">—</span></header>
           <div id="readinessList" class="kv"></div>
         </section>
         <section class="card">
@@ -198,7 +202,7 @@
         </section>
       </div>
       <section class="card">
-        <header class="card-head"><h3>Atividade do worker</h3></header>
+        <header class="card-head"><h3>Atividade</h3></header>
         <pre class="log tall" id="logOutput">Sem atividades.</pre>
       </section>
     </section>

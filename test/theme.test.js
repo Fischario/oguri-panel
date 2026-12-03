@@ -34,3 +34,11 @@ test('hsl round-trips and the default is Oguri green',()=>{
   }
   assert.deepEqual(barTone('#aebccb'),{s:69,l:43});
 });
+test('backend names never reach the screen',async()=>{
+  const {hideInternals,shortPhase,INTERNAL_MESSAGE}=await import('../src/daily-status.js');
+  for(const m of ['Supabase indisponível','worker reiniciado','PGRST202','defina OGURI_APP_VER','erro no banco de dados','heartbeat atrasado'])
+    assert.equal(hideInternals(m),INTERNAL_MESSAGE,m);
+  assert.equal(hideInternals('HTTP 403 em tool/start_session'),'HTTP 403 em tool/start_session');
+  assert.equal(hideInternals('Corridas diárias'),'Corridas diárias');
+  assert.equal(shortPhase('Supabase caiu'),'Não foi possível continuar');
+});

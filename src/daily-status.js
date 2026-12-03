@@ -1,6 +1,14 @@
 // Minimal operational messages. Keep raw diagnostics out of the primary UI.
 // The History tab remains available for per-account details.
 const has=(value,re)=>re.test(String(value||''));
+// Anything that names the backend (hosting, database, internal services,
+// credentials, env vars) never reaches the screen.
+const INTERNAL=/supabase|northflank|vercel|github|worker|\bSQL\b|\bRPC\b|PGRST|postgres|banco de dados|database|heartbeat|OGURI_[A-Z_]+|criptograf|token|auth.key|api\/|cofre|vault|servidor|backend/i;
+export const INTERNAL_MESSAGE='Falha interna temporária';
+export function hideInternals(value){
+  const raw=String(value??'');
+  return INTERNAL.test(raw)?INTERNAL_MESSAGE:raw;
+}
 export function shortPhase(value,max=68){
   const raw=String(value??'').replace(/\s+/g,' ').trim();
   if(!raw)return '';
@@ -9,8 +17,7 @@ export function shortPhase(value,max=68){
   if(has(raw,/HTTP\s*403|acesso recusado|forbidden/i))return 'Acesso recusado (403)';
   if(has(raw,/HTTP\s*429|rate limit/i))return 'Limite temporário (429)';
   if(has(raw,/timeout|timed out|tempo limite/i))return 'Tempo esgotado';
-  if(has(raw,/supabase|northflank|vercel|github|criptograf|worker|SQL|token|auth.key|api\//i))
-    return 'Não foi possível continuar';
+  if(INTERNAL.test(raw))return 'Não foi possível continuar';
   return raw.length<=max?raw:raw.slice(0,Math.max(3,max-1)).trimEnd()+'…';
 }
 export function dailyUiState({scheduler={},job=null,issues=[],factoryRecovery={},factoryActive=false,
