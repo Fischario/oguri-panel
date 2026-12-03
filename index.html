@@ -18,17 +18,8 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="i-mark" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-      <path class="ring" d="M51.5 14.5A26 26 0 1 1 30.5 6.1" stroke-width="1.6" opacity=".45"/>
-      <g stroke-width="2.4">
-        <path d="M26.6 17.2C25.4 12.4 27.2 7.9 31.8 5.6C34.2 9.4 34.4 13.6 32.9 17.2"/>
-        <path d="M35.4 17.6C35.6 14 37.4 11 40.6 9.4C41.8 12.6 41.4 15.8 39.8 18.6"/>
-        <path d="M32.9 17.2C39.4 17.4 44 21.6 44.6 27.6C44.8 29.4 45.8 30.8 47.4 32.2C48 32.8 47.8 33.6 47 33.8L44.9 34.4C45.4 35.6 45.2 36.6 44.4 37.2C45 38.2 44.8 39.4 43.8 40.2C42.4 41.2 40.2 41.2 38.4 40.8L37 47"/>
-        <path d="M43.2 23.4C38.8 23 35.4 25.6 34 30"/>
-        <path d="M26.6 17.2C18.6 19.4 14.2 26.6 13.6 36C13.2 42.6 11.2 48.4 6.8 53.4"/>
-        <path d="M31.2 24.4C25.8 29 24.6 36.2 25.4 43C26 48.4 23.6 53.2 18.8 57"/>
-      </g>
-    </symbol>
+    <!-- filled at startup from src/logo.js -->
+    <symbol id="i-mark" viewBox="0 0 100 100"></symbol>
     <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M4 20h16"/></symbol>
     <symbol id="i-accounts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.8c1.8.7 3 2.4 3.5 5.2"/></symbol>
     <symbol id="i-factory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l5 3V10l5 3V5h4l1 15z"/><path d="M3 20h18"/></symbol>
@@ -42,7 +33,7 @@
 <!-- Login -->
 <section class="auth" id="authScreen">
   <form class="auth-card" id="authForm" autocomplete="on">
-    <svg class="mark mark-draw" width="88" height="88" aria-hidden="true"><use href="#i-mark"/></svg>
+    <svg class="mark mark-in" width="96" height="96" aria-hidden="true"><use href="#i-mark"/></svg>
     <h1 class="wordmark">Oguri <b>Crap</b></h1>
     <p class="muted center">Centro de controle das dailies e da Factory</p>
     <label class="field"><span>E-mail</span><input id="authEmail" type="email" autocomplete="username" required></label>
@@ -98,14 +89,22 @@
             <span class="pill" id="jobLabel">Pronto</span>
             <span class="chip mono" id="nextReset">Reset 12:00 BRT</span>
           </div>
-          <h2 class="status-title" id="runStatus">Aguardando</h2>
-          <p id="progressPhase" class="phase">—</p>
-          <div class="track" id="progressTrack" aria-hidden="true">
-            <div class="track-lane"><i id="progressFill"></i></div>
-            <div class="track-runner" id="progressRunner"><b></b></div>
+          <div class="status-body">
+            <div class="status-text">
+              <h2 class="status-title" id="runStatus">Aguardando</h2>
+              <p id="progressPhase" class="phase">—</p>
+            </div>
+            <div class="dial" id="progressTrack" role="img" aria-label="Progresso do ciclo">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="dial-ticks" cx="60" cy="60" r="52" pathLength="100"/>
+                <circle class="dial-lane" cx="60" cy="60" r="46"/>
+                <circle class="dial-fill" id="progressFill" cx="60" cy="60" r="46" pathLength="100"/>
+                <g class="dial-runner" id="progressRunner"><circle cx="60" cy="14" r="5.5"/></g>
+              </svg>
+              <div class="dial-label"><strong class="num" id="progressPercent">0%</strong><small id="countProcessed">0/0</small></div>
+            </div>
           </div>
           <div class="status-foot">
-            <div class="readout"><strong class="num" id="progressPercent">0%</strong><small class="mono" id="countProcessed">0/0</small></div>
             <button class="btn primary" id="restartDailies" type="button"><span id="restartButtonLabel">Reiniciar dailies</span></button>
           </div>
         </section>
@@ -171,7 +170,7 @@
           <pre class="log" id="factoryEvents">Sem atividades.</pre>
         </section>
         <section class="card">
-          <header class="card-head"><h3>Lotes recentes</h3><button class="btn ghost small" id="factoryRefresh" type="button">Atualizar</button></header>
+          <header class="card-head"><h3>Lotes recentes</h3><div class="row gap"><button class="btn ghost small" id="factoryRefresh" type="button">Atualizar</button><button class="btn ghost small danger" id="factoryClear" type="button">Limpar logs</button></div></header>
           <div id="factoryJobList" class="list scroll"></div>
         </section>
       </div>
@@ -220,8 +219,10 @@
           <p class="muted small">O painel continua escuro. A cor escolhida aparece nos detalhes, no logo e no ícone da aba, e fica salva neste navegador.</p>
           <div class="swatches" id="themeSwatches" role="radiogroup" aria-label="Cores prontas"></div>
           <div class="custom-color">
-            <label class="picker"><input type="color" id="themePicker" aria-label="Escolher cor personalizada"><span>Cor personalizada</span></label>
-            <label class="field hex"><span>Hex</span><input id="themeHex" class="mono" maxlength="7" spellcheck="false" autocomplete="off"></label>
+            <label class="hue"><span>Cor personalizada</span>
+              <input type="range" id="themeHue" min="0" max="359" step="1" value="76" aria-label="Arraste para escolher a cor">
+            </label>
+            <label class="field hex"><span>Hex</span><input id="themeHex" maxlength="7" spellcheck="false" autocomplete="off"></label>
           </div>
         </section>
         <section class="card theme-preview" aria-label="Prévia do tema">

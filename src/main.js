@@ -1,9 +1,11 @@
 import {createClient} from '@supabase/supabase-js';
 import {requestDailyRestart, getDailyRestartPending} from './restart-commands.js';
 import {dailyUiState, shortPhase} from './daily-status.js';
-import {PRESETS, DEFAULT_ACCENT, applyAccent, loadAccent, normalizeHex} from './theme.js';
+import {PRESETS, DEFAULT_ACCENT, applyAccent, loadAccent, normalizeHex, hexToHsl, hslToHex, barTone} from './theme.js';
+import {logoInner} from './logo.js';
 
 applyAccent(loadAccent(),{persist:false});
+document.getElementById('i-mark').innerHTML=logoInner('mk');
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -104,8 +106,9 @@ function renderOverview(){
   const running=job?.status==='running';
   const live=running?(job.progress?.percent||0)/100:0;
   const percent=total?Math.min(100,Math.round((processed+live)/total*100)):0;
-  $('#progressFill').style.transform=`scaleX(${percent/100})`;
-  $('#progressRunner').style.transform=`translateX(${percent}%)`;
+  $('#progressFill').style.strokeDasharray=`${percent} 100`;
+  $('#progressRunner').style.transform=`rotate(${percent*3.6}deg)`;
+  $('#progressTrack').setAttribute('aria-label',`Progresso do ciclo: ${percent}%`);
   $('#progressPercent').textContent=`${percent}%`;
 
   const issues=state.readiness.blockedReasons||[];
@@ -315,21 +318,36 @@ async function startFactory(e){
 
 /* ---------------- settings (theme) ---------------- */
 let accent=loadAccent();
+let hueDragging=false;
+// The hue bar is painted with the current colour's saturation/lightness, so
+// every point on it is exactly the colour you get by dropping the thumb there.
+function paintHueBar(){
+  const {s,l}=barTone(accent);
+  const stops=Array.from({length:13},(_,i)=>`${hslToHex(i*30,s,l)} ${(i/12*100).toFixed(2)}%`).join(',');
+  $('#themeHue').style.setProperty('--hue-bar',`linear-gradient(90deg,${stops})`);
+}
 function renderSettings(){
   const box=$('#themeSwatches');
   if(!box.childElementCount)box.innerHTML=PRESETS.map(p=>
     `<button type="button" class="swatch" role="radio" data-hex="${p.hex}" style="--c:${p.hex}"><i></i>${safe(p.name)}</button>`).join('');
   for(const b of box.children)b.setAttribute('aria-checked',String(b.dataset.hex===accent));
-  $('#themePicker').value=accent;
+  if(!hueDragging){$('#themeHue').value=String(Math.round(hexToHsl(accent).h)%360);paintHueBar();}
   if(document.activeElement!==$('#themeHex'))$('#themeHex').value=accent;
 }
 let accentFrame=0;
 function setAccent(hex){
   const next=normalizeHex(hex);if(!next)return;
   accent=next;
-  // The colour picker fires on every pixel of movement: apply once per frame.
+  // Sliders fire on every pixel of movement: apply once per frame.
   cancelAnimationFrame(accentFrame);
   accentFrame=requestAnimationFrame(()=>{applyAccent(accent);renderSettings();});
+}
+function slideHue(e){
+  hueDragging=true;
+  const {s,l}=barTone(accent);
+  const hex=hslToHex(Number(e.target.value),s,l);
+  $('#themeHex').value=hex;
+  setAccent(hex);
 }
 
 /* ---------------- commands ---------------- */
@@ -343,6 +361,18 @@ async function restartDailies(){
 async function refreshRestart(){
   if(!account||!db)return;
   try{restartQueued=await getDailyRestartPending(db);if(!restartQueued)restartCommandError=false;renderOverview();}catch{}
+}
+async function clearFactoryLogs(){
+  if(!account||!db)return;
+  if(!confirm('Limpar os logs da Factory? Lotes concluídos ou com falha saem da lista; lotes na fila ou em andamento não são tocados. As contas criadas continuam salvas.'))return;
+  const btn=$('#factoryClear');btn.disabled=true;
+  try{
+    const {data,error}=await db.rpc('oguri_clear_factory_logs');
+    if(error)throw error;
+    toast(`Logs da Factory limpos (${Number(data)||0} lote(s) removido(s)).`);
+    await refreshFactory();
+  }catch(err){toast(err?.code==='PGRST202'?'Função de limpeza não instalada no Supabase (setup/limpar-logs-factory.sql).':`Não foi possível limpar os logs (${err?.code||'erro'}).`);}
+  finally{btn.disabled=false;}
 }
 async function clearHistory(){
   if(!account||!confirm('Limpar o histórico de execuções? O total de Carats é mantido.'))return;
@@ -427,12 +457,14 @@ $('#factoryCount').addEventListener('input',previewFactory);
 $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
 $('#factoryForm').addEventListener('submit',startFactory);
 $('#factoryRefresh').addEventListener('click',refreshFactory);
+$('#factoryClear').addEventListener('click',clearFactoryLogs);
 $('#jobList').addEventListener('click',e=>{const id=e.target.closest('[data-job]')?.dataset.job;if(id){state.selected=id;renderHistory();}});
 const signOut=async()=>{if(db)await db.auth.signOut();showLogin();};
 $('#logout').addEventListener('click',signOut);
 $('#logoutMobile').addEventListener('click',signOut);
 $('#themeSwatches').addEventListener('click',e=>{const b=e.target.closest('.swatch');if(b)setAccent(b.dataset.hex);});
-$('#themePicker').addEventListener('input',e=>setAccent(e.target.value));
+$('#themeHue').addEventListener('input',slideHue);
+for(const ev of ['change','pointerup','blur'])$('#themeHue').addEventListener(ev,()=>{hueDragging=false;paintHueBar();});
 $('#themeHex').addEventListener('input',e=>{const v=e.target.value.trim();setAccent(v.startsWith('#')?v:'#'+v);});
 $('#themeHex').addEventListener('blur',renderSettings);
 $('#themeReset').addEventListener('click',()=>setAccent(DEFAULT_ACCENT));

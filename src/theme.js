@@ -3,13 +3,15 @@
 // `--accent` and `--accent-text` are registered with @property in styles.css,
 // so changing them animates smoothly instead of jumping.
 
+import {logoSvg} from './logo.js';
+
 export const THEME_KEY = 'oguri-theme-v1';
-export const DEFAULT_ACCENT = '#4d9fff';
+export const DEFAULT_ACCENT = '#91b922';
 export const PRESETS = [
+  {name:'Oguri', hex:'#91b922'},
   {name:'Azul', hex:'#4d9fff'},
   {name:'Prata', hex:'#aebccb'},
   {name:'Ciano', hex:'#2ec5d3'},
-  {name:'Verde', hex:'#3fcf7f'},
   {name:'Âmbar', hex:'#f0b23a'},
   {name:'Laranja', hex:'#f28c28'},
   {name:'Vermelho', hex:'#ef5350'},
@@ -50,17 +52,29 @@ export function loadAccent(){
 }
 export function saveAccent(hex){try{localStorage.setItem(THEME_KEY,hex);}catch{}}
 
-export function markSvg({color='currentColor',stroke=2.4,background=null}={}){
-  const bg=background?`<rect width="64" height="64" rx="14" fill="${background}"/>`:'';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${bg}`+
-    `<path d="M51.5 14.5A26 26 0 1 1 30.5 6.1" stroke-width="${Math.max(1.6,stroke-0.8)}" opacity=".45"/>`+
-    '<path d="M26.6 17.2C25.4 12.4 27.2 7.9 31.8 5.6C34.2 9.4 34.4 13.6 32.9 17.2"/>'+
-    '<path d="M35.4 17.6C35.6 14 37.4 11 40.6 9.4C41.8 12.6 41.4 15.8 39.8 18.6"/>'+
-    '<path d="M32.9 17.2C39.4 17.4 44 21.6 44.6 27.6C44.8 29.4 45.8 30.8 47.4 32.2C48 32.8 47.8 33.6 47 33.8L44.9 34.4C45.4 35.6 45.2 36.6 44.4 37.2C45 38.2 44.8 39.4 43.8 40.2C42.4 41.2 40.2 41.2 38.4 40.8L37 47"/>'+
-    '<path d="M43.2 23.4C38.8 23 35.4 25.6 34 30"/>'+
-    '<path d="M26.6 17.2C18.6 19.4 14.2 26.6 13.6 36C13.2 42.6 11.2 48.4 6.8 53.4"/>'+
-    '<path d="M31.2 24.4C25.8 29 24.6 36.2 25.4 43C26 48.4 23.6 53.2 18.8 57"/>'+
-    '</svg>';
+// HSL helpers for the hue bar in Ajustes (h 0-360, s/l 0-100).
+export function hexToHsl(hex){
+  const [r,g,b]=rgb(normalizeHex(hex)||DEFAULT_ACCENT).map(v=>v/255);
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2,d=max-min;
+  let h=0,s=0;
+  if(d){
+    s=d/(1-Math.abs(2*l-1));
+    h=max===r?((g-b)/d)%6:max===g?(b-r)/d+2:(r-g)/d+4;
+    h=(h*60+360)%360;
+  }
+  return {h,s:s*100,l:l*100};
+}
+export function hslToHex(h,s,l){
+  s/=100;l/=100;
+  const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l);
+  const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
+  return toHex([f(0),f(8),f(4)].map(v=>v*255));
+}
+// Saturation/lightness the hue bar paints with: the current colour's, unless
+// it is too grey or too dark/light to show a useful rainbow.
+export function barTone(hex){
+  const {s,l}=hexToHsl(hex);
+  return s<25||l<22||l>82?{s:69,l:43}:{s,l};
 }
 
 let faviconTimer=null;
@@ -74,7 +88,7 @@ export function applyAccent(hex,{root=document.documentElement,persist=true}={})
   clearTimeout(faviconTimer);
   faviconTimer=setTimeout(()=>{
     const link=document.querySelector('link[rel="icon"]');
-    if(link)link.href='data:image/svg+xml,'+encodeURIComponent(markSvg({color:readableOnDark(accent),stroke:3.4,background:'#121519'}));
+    if(link)link.href='data:image/svg+xml,'+encodeURIComponent(logoSvg({color:readableOnDark(accent),background:'#121519'}));
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content','#0f1215');
   },120);
   return accent;
