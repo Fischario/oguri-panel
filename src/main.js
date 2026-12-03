@@ -282,7 +282,7 @@ function previewFactory(){
   const width=Number.isInteger(start)&&Number.isInteger(count)&&count>0?Math.max(2,String(count).length,String(start+count-1).length):2;
   $('#factoryPrefixLimit').textContent=`Prefixo até ${Math.max(0,FACTORY_NAME_LIMIT-width)} caracteres · ${width} dígitos · nome final ≤ 15`;
   $('#factoryPreview').textContent=p.error?'—':p.names.length>5?`${p.names.slice(0,3).join(' · ')} … ${p.names.at(-1)}`:p.names.join(' · ');
-  const v=$('#factoryValidation');v.textContent=p.error||`${p.count} conta(s) · ritmo máx. 50/h`;v.classList.toggle('valid',!p.error);
+  const v=$('#factoryValidation');v.textContent=p.error||`${p.count} conta(s) · ritmo máx. 10/h`;v.classList.toggle('valid',!p.error);
   $('#factoryStartButton').disabled=!!p.error||factoryBusy;
 }
 function autoFactoryIndex(){
