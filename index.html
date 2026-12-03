@@ -89,22 +89,14 @@
             <span class="pill" id="jobLabel">Pronto</span>
             <span class="chip mono" id="nextReset">Reset 12:00 BRT</span>
           </div>
-          <div class="status-body">
-            <div class="status-text">
-              <h2 class="status-title" id="runStatus">Aguardando</h2>
-              <p id="progressPhase" class="phase">—</p>
-            </div>
-            <div class="dial" id="progressTrack" role="img" aria-label="Progresso do ciclo">
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="dial-ticks" cx="60" cy="60" r="52" pathLength="100"/>
-                <circle class="dial-lane" cx="60" cy="60" r="46"/>
-                <circle class="dial-fill" id="progressFill" cx="60" cy="60" r="46" pathLength="100"/>
-                <g class="dial-runner" id="progressRunner"><circle cx="60" cy="14" r="5.5"/></g>
-              </svg>
-              <div class="dial-label"><strong class="num" id="progressPercent">0%</strong><small id="countProcessed">0/0</small></div>
-            </div>
+          <h2 class="status-title" id="runStatus">Aguardando</h2>
+          <p id="progressPhase" class="phase">—</p>
+          <div class="track" id="progressTrack" aria-hidden="true">
+            <div class="track-lane"><i id="progressFill"></i></div>
+            <div class="track-runner" id="progressRunner"><b></b></div>
           </div>
           <div class="status-foot">
+            <div class="readout"><strong class="num" id="progressPercent">0%</strong><small class="mono" id="countProcessed">0/0</small></div>
             <button class="btn primary" id="restartDailies" type="button"><span id="restartButtonLabel">Reiniciar dailies</span></button>
           </div>
         </section>

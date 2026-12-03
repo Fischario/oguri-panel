@@ -106,9 +106,8 @@ function renderOverview(){
   const running=job?.status==='running';
   const live=running?(job.progress?.percent||0)/100:0;
   const percent=total?Math.min(100,Math.round((processed+live)/total*100)):0;
-  $('#progressFill').style.strokeDasharray=`${percent} 100`;
-  $('#progressRunner').style.transform=`rotate(${percent*3.6}deg)`;
-  $('#progressTrack').setAttribute('aria-label',`Progresso do ciclo: ${percent}%`);
+  $('#progressFill').style.transform=`scaleX(${percent/100})`;
+  $('#progressRunner').style.transform=`translateX(${percent}%)`;
   $('#progressPercent').textContent=`${percent}%`;
 
   const issues=state.readiness.blockedReasons||[];
