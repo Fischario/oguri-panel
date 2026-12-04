@@ -188,6 +188,10 @@ select.search{width:auto}
 .stage-cell.ok{border-left-color:var(--ok)}
 .stage-cell.warn{border-left-color:var(--warn)}
 .stage-cell.err{border-left-color:var(--err)} .stage-cell.err span{color:var(--err)}
+.stage-cell.info span{color:var(--muted);font-weight:500}
+.stage-cell.up{border-left-color:var(--accent);background:color-mix(in oklab,var(--accent) 9%,var(--sunken))} .stage-cell.up span{color:var(--accent-text)}
+.rank-up{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;color:var(--accent-text);font-family:var(--mono);vertical-align:1px}
+.rank-note{margin:0;font-size:13px;color:var(--accent-text)}
 
 .bar{height:6px;border-radius:99px;background:var(--sunken);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);transition:transform 1.1s cubic-bezier(.22,.8,.24,1),width 1.1s cubic-bezier(.22,.8,.24,1);will-change:transform}
@@ -212,6 +216,29 @@ select.search{width:auto}
 .acct.off{opacity:.5}
 .acct b{display:block;font-size:13px} .acct small{color:var(--muted);font-family:var(--mono);font-size:11px}
 .acct .tag{font-size:11px;font-weight:600}
+/* account management: add form, request log, ordering mode */
+.acct-manage{display:grid;gap:14px;padding:14px;border-radius:var(--r);border:1px solid var(--line);background:color-mix(in oklab,var(--accent) 4%,var(--panel));flex:none}
+.acct-manage .form-row{grid-template-columns:1fr 1fr 1fr}
+.acct-manage .form-row input{width:100%}
+.acct-manage p{margin:0}
+.acct-requests{display:grid;gap:6px}
+.acct-requests h4{margin:0;font-size:12.5px;color:var(--muted);font-weight:600}
+.acct-requests .list{display:grid;gap:6px;max-height:220px;overflow:auto;scrollbar-width:thin}
+#accountAddToggle,#accountOrganize{white-space:nowrap}
+#accountOrganize[aria-pressed="true"]{border-color:var(--accent);color:var(--accent-text)}
+.acct-grid.ordering{grid-template-columns:minmax(0,1fr)}
+.acct-grid.ordering .acct.off{opacity:1}
+.acct-grid.ordering .acct.off .acct-name{opacity:.5}
+.acct-grid.ordering .acct{justify-content:flex-start}
+.acct-grid.ordering .acct-name{flex:1;min-width:0}
+.acct-grid.ordering .acct-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .pos{width:62px;flex:none;background:var(--panel2);border:1px solid var(--line2);border-radius:var(--r-sm);padding:5px 6px;color:var(--ink);font-family:var(--mono);font-size:13px;text-align:center}
+.acct .pos:focus{border-color:var(--accent);outline:none}
+.acct-actions{flex:none}
+.acct-actions .btn{min-width:34px}
+.order-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--r);border:1px solid color-mix(in oklab,var(--accent) 35%,var(--line));background:var(--panel2);font-size:13px;color:var(--muted);flex:none}
+.order-bar[hidden],.acct-manage[hidden]{display:none}
+@media (max-width:640px){.acct-manage .form-row{grid-template-columns:1fr}.acct-actions .danger{padding-inline:8px}}
 .switch{position:relative;width:38px;height:22px;flex:none}
 .switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
 .switch span{position:absolute;inset:0;border-radius:99px;background:var(--line2);transition:background-color .2s}
@@ -305,7 +332,8 @@ select.search{width:auto}
 
   /* single-list views fill the screen too */
   #view-accounts .card-head>.row{flex-wrap:nowrap}
-  #view-accounts>.card{height:100%;min-height:0;grid-template-rows:auto auto minmax(0,1fr)}
+  #view-accounts>.card{height:100%;min-height:0;display:flex;flex-direction:column}
+  #view-accounts #accountsList{flex:1 1 auto}
   #view-runs .split{height:100%;min-height:0}
   #view-runs .split>.card{min-height:0;overflow:hidden}
   #view-runs .split>.card:first-child{grid-template-rows:auto minmax(0,1fr)}

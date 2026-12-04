@@ -138,10 +138,31 @@
         <header class="card-head">
           <h3>Contas <small class="muted" id="accountCount"></small></h3>
           <div class="row gap"><input class="search" id="accountFilter" placeholder="Nome ou trainer ID" aria-label="Buscar contas">
-          <select id="accountScope" class="search" aria-label="Filtro"><option value="all">Todas</option><option value="on">Ativas</option><option value="off">Inativas</option><option value="pending">Pendentes</option></select></div>
+          <select id="accountScope" class="search" aria-label="Filtro"><option value="all">Todas</option><option value="on">Ativas</option><option value="off">Inativas</option><option value="pending">Pendentes</option></select>
+          <button class="btn small" id="accountAddToggle" type="button" aria-expanded="false" aria-controls="accountManage">Adicionar conta</button>
+          <button class="btn ghost small" id="accountOrganize" type="button" aria-pressed="false">Organizar</button></div>
         </header>
-        <p class="muted small">O switch só controla se a conta entra nas dailies. Contas pendentes são criações da Factory ainda não confirmadas.</p>
+        <p class="muted small" id="accountsHint">O switch só controla se a conta entra nas dailies. Contas pendentes são criações da Factory ainda não confirmadas.</p>
+        <div class="acct-manage" id="accountManage" hidden>
+          <form id="accountAddForm" class="form" autocomplete="off">
+            <div class="form-row">
+              <label class="field"><span>Nome no painel</span><input id="addLabel" maxlength="15" required placeholder="até 15 caracteres"></label>
+              <label class="field"><span>Trainer ID</span><input id="addTrainer" inputmode="numeric" pattern="[0-9]{6,20}" maxlength="20" required placeholder="só números"></label>
+              <label class="field"><span>Senha do Data Link</span><input id="addPassword" type="password" maxlength="64" required autocomplete="new-password"></label>
+            </div>
+            <p class="muted small">A conta entra pelo Data Link na próxima rodada de dailies, com este ID e senha. Como em todo Data Link, o aparelho onde ela está hoje pode perder o acesso. A senha vai só para o cofre do worker e é apagada do pedido assim que ele aplica.</p>
+            <div class="row gap"><button class="btn primary" id="addSubmit" type="submit">Adicionar conta</button><small id="addValidation" class="validation"></small></div>
+          </form>
+          <div class="acct-requests">
+            <h4>Pedidos recentes</h4>
+            <div id="accountRequests" class="list"></div>
+          </div>
+        </div>
         <div id="accountsList" class="acct-grid scroll tall"></div>
+        <div class="order-bar" id="orderBar" hidden>
+          <span id="orderBarText">Use as setas ou digite a posição. A ordem vale a partir da próxima rodada.</span>
+          <div class="row gap"><button class="btn ghost small" id="orderCancel" type="button">Cancelar</button><button class="btn primary small" id="orderSave" type="button">Salvar ordem</button></div>
+        </div>
       </section>
     </section>
 

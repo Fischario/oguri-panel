@@ -3,6 +3,7 @@ import {requestDailyRestart, getDailyRestartPending} from './restart-commands.js
 import {dailyUiState, shortPhase, hideInternals} from './daily-status.js';
 import {PRESETS, DEFAULT_ACCENT, applyAccent, loadAccent, normalizeHex, hexToHsl, hslToHex, barTone} from './theme.js';
 import {logoInner} from './logo.js';
+import {stageText,stageTone,hiddenStage,teamRankUp} from './stage-format.js';
 
 applyAccent(loadAccent(),{persist:false});
 document.getElementById('i-mark').innerHTML=logoInner('mk');
@@ -26,17 +27,15 @@ const pill = s => `<span class="pill ${safe(s)}">${safe(statusLabel(s))}</span>`
 const sentence = s => {const t=String(s||'').toLocaleLowerCase('pt-BR');return t.charAt(0).toLocaleUpperCase('pt-BR')+t.slice(1);};
 
 // Stage values come from the worker (already secret-free). Classify for colour only.
-function tone(value){
-  const v=String(value||'');
-  if(/FALH|ERRO|REJEIT|BLOQUEAD|INDISPON|NÃO CONFIRMAD/i.test(v))return 'err';
-  if(/^(JÁ CONCLUÍD|CONCLUÍD|LIBERAD|NADA PENDENTE|JÁ ATIVO|PEDIDO|COMPRADO|COLETADA|INICIADA|CRIADA|\d+ (CORRIDA|RESGATAD|RECEBID|COMPRAD))/i.test(v))return 'ok';
-  return 'warn';
-}
+const tone = stageTone;
 const stagesMarkup = record => {
   const cells=[];
   for(const [section,items] of Object.entries(record?.sections||{}))
-    for(const [name,value] of Object.entries(items||{}))
+    for(const [name,raw] of Object.entries(items||{})){
+      if(hiddenStage(section,name))continue;
+      const value=stageText(name,raw);
       cells.push(`<div class="stage-cell ${section==='SALDO'?'':tone(value)}"><small>${safe(section)} · ${safe(name)}</small><span>${safe(hideInternals(value))}</span></div>`);
+    }
   return cells.length?`<div class="stages">${cells.join('')}</div>`:'<p class="empty">Sem etapas registradas ainda.</p>';
 };
 
@@ -51,7 +50,7 @@ const LIST_CAP=250;
 // Skip DOM work when nothing changed (big lists made every poll janky).
 const htmlCache=new Map();
 function setHTML(sel,html){if(htmlCache.get(sel)===html)return;htmlCache.set(sel,html);$(sel).innerHTML=html;}
-const qItem=(a,p,phase)=>{const k=`${p}${a.index}`;return `<button type="button" class="q-item" data-q="${safe(k)}"><span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}</b><small>${safe(phase)}</small></div>${pill(a.status)}${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;};
+const qItem=(a,p,phase)=>{const k=`${p}${a.index}`;return `<button type="button" class="q-item" data-q="${safe(k)}"><span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}${teamRankUp(a)?`<span class="rank-up" title="Team Rank subiu">▲ ${safe(teamRankUp(a))}</span>`:''}</b><small>${safe(phase)}</small></div>${pill(a.status)}${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;};
 const debounce=(fn,ms=150)=>{let t;return(...x)=>{clearTimeout(t);t=setTimeout(()=>fn(...x),ms);};};
 
 const PENDING_KEY='oguri-daily-switch-pending-v2';
@@ -87,6 +86,7 @@ function view(name){
   $('#currentViewName').textContent={overview:'Painel',accounts:'Contas',factory:'Factory',runs:'Histórico',diag:'Diagnóstico',settings:'Ajustes'}[name]||'Painel';
   if(name==='factory')void refreshFactory();
   if(name==='settings')renderSettings();
+  if(name==='accounts')void refreshRequests();
   render();
 }
 
@@ -173,21 +173,164 @@ function setLiveBar(now){
 }
 
 /* ---------------- accounts ---------------- */
+// Account management requests (setup/contas-manuais.sql). The worker applies
+// them within ~30 s; until then the list below shows them as queued.
+let accountRequests=[],requestsMissing=false,orderDraft=null;
+const pendingRemovals=()=>new Set(accountRequests.filter(r=>r.kind==='remove'&&r.status==='pending').map(r=>String(r.trainer_id)));
+function accountTags(a,removing){
+  if(removing)return '<span class="tag" style="color:var(--err)">removendo</span>';
+  if(a.available===false)return '<span class="tag" style="color:var(--warn)">pendente</span>';
+  if(pendingToggles.has(String(a.trainer_id)))return '<span class="tag" style="color:var(--cyan)">na fila</span>';
+  if(a.manual&&!a.linked)return '<span class="tag" style="color:var(--accent-text)">aguardando Data Link</span>';
+  return '';
+}
+function syncOrderDraft(){
+  if(!orderDraft)return;
+  const ids=new Set(state.accounts.map(a=>String(a.trainer_id)));
+  orderDraft=orderDraft.filter(id=>ids.has(id));
+  for(const a of state.accounts)if(!orderDraft.includes(String(a.trainer_id)))orderDraft.push(String(a.trainer_id));
+}
 function renderAccounts(){
   const term=$('#accountFilter').value.trim().toLowerCase();
   const scope=$('#accountScope').value;
-  const list=state.accounts.filter(a=>{
+  const removing=pendingRemovals();
+  syncOrderDraft();
+  const byId=new Map(state.accounts.map(a=>[String(a.trainer_id),a]));
+  const ordered=orderDraft?orderDraft.map(id=>byId.get(id)):state.accounts;
+  const list=ordered.filter(a=>{
     if(term&&!String(a.label).toLowerCase().includes(term)&&!String(a.trainer_id).includes(term))return false;
     if(scope==='on')return a.enabled; if(scope==='off')return !a.enabled&&a.available!==false;
     if(scope==='pending')return a.available===false; return true;
   });
   $('#accountCount').textContent=`· ${list.length} de ${state.accounts.length}`;
+  $('#accountsList').classList.toggle('ordering',!!orderDraft);
+  if(orderDraft){
+    const last=orderDraft.length;
+    setHTML('#accountsList',list.length?list.map(a=>{
+      const id=String(a.trainer_id),pos=orderDraft.indexOf(id)+1,gone=removing.has(id);
+      return `<div class="acct ${a.enabled?'':'off'}" data-row="${safe(id)}">
+        <input class="pos" type="number" min="1" max="${last}" value="${pos}" data-pos="${safe(id)}" aria-label="Posição de ${safe(a.label)}">
+        <div class="acct-name"><b>${safe(a.label)}</b><small>${safe(id)}</small> ${accountTags(a,gone)}</div>
+        <div class="row gap acct-actions">
+          <button class="btn ghost small" type="button" data-move="-1" data-id="${safe(id)}" ${pos===1?'disabled':''} aria-label="Subir ${safe(a.label)}">↑</button>
+          <button class="btn ghost small" type="button" data-move="1" data-id="${safe(id)}" ${pos===last?'disabled':''} aria-label="Descer ${safe(a.label)}">↓</button>
+          <button class="btn ghost small danger" type="button" data-remove="${safe(id)}" ${gone||a.available===false?'disabled':''}>Remover</button>
+        </div></div>`;
+    }).join(''):'<p class="empty">Nenhuma conta encontrada.</p>');
+    return;
+  }
   setHTML('#accountsList',list.length?list.slice(0,600).map(a=>{
-    const pending=pendingToggles.has(String(a.trainer_id)),available=a.available!==false;
-    const tag=!available?'<span class="tag" style="color:var(--warn)">pendente</span>':pending?'<span class="tag" style="color:var(--cyan)">na fila</span>':'';
-    return `<div class="acct ${a.enabled?'':'off'}"><div><b>${safe(a.label)}</b><small>${safe(a.trainer_id)}</small> ${tag}</div>
-      <label class="switch"><input class="account-toggle" type="checkbox" data-trainer-id="${safe(a.trainer_id)}" ${a.enabled?'checked':''} ${pending||!available?'disabled':''} aria-label="Dailies de ${safe(a.label)}"><span></span></label></div>`;
+    const id=String(a.trainer_id),pending=pendingToggles.has(id),available=a.available!==false,gone=removing.has(id);
+    return `<div class="acct ${a.enabled?'':'off'}"><div><b>${safe(a.label)}</b><small>${safe(id)}</small> ${accountTags(a,gone)}</div>
+      <label class="switch"><input class="account-toggle" type="checkbox" data-trainer-id="${safe(id)}" ${a.enabled?'checked':''} ${pending||!available||gone?'disabled':''} aria-label="Dailies de ${safe(a.label)}"><span></span></label></div>`;
   }).join('')+(list.length>600?`<p class="more-note">+${list.length-600} contas · use a busca</p>`:''):'<p class="empty">Nenhuma conta encontrada.</p>');
+}
+
+const REQ_KIND={add:'Adicionar',remove:'Remover',reorder:'Nova ordem'};
+const REQ_STATUS={pending:['pending','Na fila'],done:['done','Aplicado'],error:['failed','Recusado']};
+function renderRequests(){
+  const box=$('#accountRequests');
+  if(requestsMissing){
+    box.innerHTML='<p class="muted small">Para ativar, rode o arquivo <b>setup/contas-manuais.sql</b> no SQL Editor do Supabase.</p>';return;}
+  setHTML('#accountRequests',accountRequests.length?accountRequests.map(r=>{
+    const [cls,label]=REQ_STATUS[r.status]||['pending',r.status];
+    const who=r.kind==='reorder'?'':` · ${safe(r.label||'')} ${r.trainer_id?`<span class="mono">${safe(r.trainer_id)}</span>`:''}`;
+    return `<div class="f-job"><div><b>${safe(REQ_KIND[r.kind]||r.kind)}${who}</b><small>${safe(r.message||'Aguardando o worker…')}</small></div><span class="pill ${cls}">${safe(label)}</span></div>`;
+  }).join(''):'<p class="muted small">Nenhum pedido ainda.</p>');
+}
+async function refreshRequests(){
+  if(!account||!db)return;
+  const {data,error}=await db.from('oguri_account_requests')
+    .select('id,kind,trainer_id,label,status,message,created_at,processed_at')
+    .order('created_at',{ascending:false}).limit(8);
+  if(error){
+    requestsMissing=['42P01','PGRST205'].includes(error.code)||/does not exist|schema cache/i.test(error.message||'');
+    renderRequests();return;
+  }
+  requestsMissing=false;accountRequests=data||[];
+  htmlCache.delete('#accountsList');renderRequests();if(state.view==='accounts')renderAccounts();
+}
+function toggleManage(open=$('#accountManage').hidden){
+  $('#accountManage').hidden=!open;$('#accountAddToggle').setAttribute('aria-expanded',String(open));
+  if(open){renderRequests();void refreshRequests();setTimeout(()=>$('#addLabel').focus(),0);}
+}
+async function addAccount(event){
+  event.preventDefault();
+  if(!account||!db)return;
+  const label=$('#addLabel').value.trim(),trainer=$('#addTrainer').value.trim(),password=$('#addPassword').value;
+  const v=$('#addValidation');v.textContent='';
+  if(requestsMissing){v.textContent='Rode setup/contas-manuais.sql no Supabase antes.';return;}
+  if(!label||[...label].length>15){v.textContent='Nome com 1 a 15 caracteres.';return;}
+  if(!/^\d{6,20}$/.test(trainer)){v.textContent='Trainer ID: só números (6 a 20).';return;}
+  if(!password){v.textContent='Informe a senha do Data Link.';return;}
+  const known=state.accounts.find(a=>String(a.trainer_id)===trainer);
+  if(known){v.textContent=`Já cadastrada como ${known.label}.`;return;}
+  if(state.accounts.some(a=>String(a.label).toLowerCase()===label.toLowerCase())){v.textContent='Já existe uma conta com este nome.';return;}
+  const btn=$('#addSubmit');btn.disabled=true;
+  try{
+    const {error}=await db.rpc('oguri_request_account_add',{p_trainer_id:trainer,p_label:label,p_password:password});
+    if(error)throw error;
+    $('#accountAddForm').reset();
+    toast(`${label} enviada. O worker adiciona em até 30 s.`);
+    await refreshRequests();
+  }catch(error){v.textContent=error?.message||'Não foi possível enviar o pedido.';}
+  finally{btn.disabled=false;}
+}
+function startOrganize(){
+  if(orderDraft)return stopOrganize();
+  orderDraft=state.accounts.map(a=>String(a.trainer_id));
+  if(!$('#accountManage').hidden)toggleManage(false);
+  $('#accountOrganize').setAttribute('aria-pressed','true');$('#accountOrganize').textContent='Fechar';
+  $('#orderBar').hidden=false;$('#accountsHint').hidden=true;htmlCache.delete('#accountsList');renderAccounts();
+}
+function stopOrganize(){
+  orderDraft=null;
+  $('#accountOrganize').setAttribute('aria-pressed','false');$('#accountOrganize').textContent='Organizar';
+  $('#orderBar').hidden=true;$('#accountsHint').hidden=false;htmlCache.delete('#accountsList');renderAccounts();
+}
+function moveTo(id,position){
+  const from=orderDraft.indexOf(id);if(from<0)return;
+  const to=Math.max(0,Math.min(orderDraft.length-1,position-1));
+  orderDraft.splice(from,1);orderDraft.splice(to,0,id);
+  htmlCache.delete('#accountsList');renderAccounts();
+  const focus=$(`[data-pos="${CSS.escape(id)}"]`);focus?.scrollIntoView({block:'nearest'});
+}
+function orderClick(event){
+  if(!orderDraft)return;
+  const move=event.target.closest('[data-move]');
+  if(move){const id=move.dataset.id;moveTo(id,orderDraft.indexOf(id)+1+Number(move.dataset.move));
+    $(`[data-move="${move.dataset.move}"][data-id="${CSS.escape(id)}"]`)?.focus();return;}
+  const rm=event.target.closest('[data-remove]');
+  if(rm)void removeAccount(rm.dataset.remove);
+}
+function orderInput(event){
+  const el=event.target.closest('[data-pos]');
+  if(!el||!orderDraft)return;
+  const n=Number(el.value);if(Number.isInteger(n)&&n>=1)moveTo(el.dataset.pos,n);
+}
+async function saveOrder(){
+  if(!orderDraft||!db)return;
+  const current=state.accounts.map(a=>String(a.trainer_id));
+  if(orderDraft.join()===current.join()){stopOrganize();toast('A ordem não mudou.');return;}
+  const btn=$('#orderSave');btn.disabled=true;
+  try{
+    const {error}=await db.rpc('oguri_request_account_reorder',{p_trainer_ids:orderDraft});
+    if(error)throw error;
+    stopOrganize();toast('Nova ordem enviada. O worker aplica em até 30 s.');
+    await refreshRequests();
+  }catch(error){toast(`Não foi possível salvar a ordem (${error?.message||'erro'}).`);}
+  finally{btn.disabled=false;}
+}
+async function removeAccount(id){
+  const row=state.accounts.find(a=>String(a.trainer_id)===id);
+  if(!row||!db)return;
+  if(!confirm(`Remover ${row.label} (${id})?\n\nEla sai das dailies na hora e é apagada da lista quando nenhuma rodada estiver em andamento. Uma cópia fica guardada no cofre, para o caso de engano.`))return;
+  try{
+    const {error}=await db.rpc('oguri_request_account_remove',{p_trainer_id:id});
+    if(error)throw error;
+    toast(`Remoção de ${row.label} enviada.`);
+    await refreshRequests();
+  }catch(error){toast(`Não foi possível remover (${error?.message||'erro'}).`);}
 }
 async function toggleAccount(event){
   const el=event.target.closest('.account-toggle');
@@ -214,7 +357,9 @@ function renderHistory(){
     return `<button type="button" class="job ${j.id===state.selected?'active':''}" data-job="${safe(j.id)}"><b>${safe(fmtTime(j.startedAt||j.createdAt))}</b>${pill(j.status)}<small>${acc.length} contas · ${ok} ok</small></button>`;
   }).join(''):'<p class="empty">Nenhuma execução registrada.</p>');
   const job=state.jobs.find(j=>j.id===state.selected);
+  const ups=(job?.accounts||[]).filter(a=>teamRankUp(a)).length;
   setHTML('#jobDetails',job?`<div class="det-head"><h3>Dailies · ${safe(fmtTime(job.startedAt||job.createdAt))}</h3>${pill(job.status)}</div>
+    ${ups?`<p class="rank-note">▲ Team Rank subiu em ${ups} conta${ups===1?'':'s'} nesta execução.</p>`:''}
     ${job.error?`<p class="err-line">${safe(hideInternals(job.error))}</p>`:''}
     <div class="list">${(()=>{const acc=job.accounts||[];qSource.h=new Map(acc.map(a=>[`h${a.index}`,a]));
       return acc.slice(0,LIST_CAP).map(a=>qItem(a,'h',hideInternals(a.phase||''))).join('')+(acc.length>LIST_CAP?`<p class="more-note">+${acc.length-LIST_CAP} contas</p>`:'')||'<p class="empty">Sem contas.</p>';})()}</div>`:
@@ -241,11 +386,16 @@ function renderDiag(){
     ['Última atualização',latestHeartbeat?fmtTime(latestHeartbeat):'—'],
   ]);
   const job=currentJob();
-  const fails=(job?.accounts||[]).filter(a=>['failed','interrupted','partial'].includes(a.status));
+  // Only stages that need attention: the team-rank lock and Team Rank news are not problems.
+  const issuesOf=a=>Object.entries(a.sections||{}).flatMap(([sec,it])=>Object.entries(it||{})
+    .filter(([n])=>sec!=='SALDO'&&!hiddenStage(sec,n)).map(([n,val])=>[sec,n,stageText(n,val)])
+    .filter(([,,val])=>['warn','err'].includes(tone(val))).map(([sec,n,val])=>`${sec} · ${n}: ${hideInternals(val)}`));
+  // A record marked partial only because of the old raw 205 is not listed.
+  const fails=(job?.accounts||[]).filter(a=>['failed','interrupted'].includes(a.status)||(a.status==='partial'&&issuesOf(a).length));
   $('#failureList').innerHTML=(job?.error?`<div class="fail"><b>Lote</b><span class="err-line">${safe(hideInternals(job.error))}</span></div>`:'')+
     (fails.length?fails.map(a=>{
       const sys=a.sections?.SISTEMA||{};
-      const pend=Object.entries(a.sections||{}).flatMap(([sec,it])=>Object.entries(it||{}).filter(([,val])=>sec!=='SALDO'&&tone(val)!=='ok').map(([n,val])=>`${sec} · ${n}: ${hideInternals(val)}`));
+      const pend=issuesOf(a);
       return `<div class="fail"><b>${safe(a.label)} ${pill(a.status)}</b><span class="err-line">${safe(hideInternals(sys['Diagnóstico']||a.phase||''))}</span>${pend.slice(0,6).map(p=>`<small class="muted">${safe(p)}</small>`).join('')}</div>`;
     }).join(''):(job?.error?'':'<p class="empty">Nenhuma falha no último ciclo.</p>'));
   $('#logOutput').textContent=job?.logs?.length?job.logs.slice(-150).map(l=>`[${shortTime(l.at)}] ${hideInternals(l.text)}`).join('\n'):
@@ -469,7 +619,14 @@ $('#clearHistory').addEventListener('click',clearHistory);
 $('#refreshHistory').addEventListener('click',refresh);
 $('#accountFilter').addEventListener('input',debounce(renderAccounts));
 $('#accountScope').addEventListener('change',renderAccounts);
-$('#accountsList').addEventListener('change',toggleAccount);
+$('#accountsList').addEventListener('change',e=>{if(orderDraft)orderInput(e);else toggleAccount(e);});
+$('#accountsList').addEventListener('click',orderClick);
+$('#accountsList').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-pos]')){e.preventDefault();orderInput(e);}});
+$('#accountAddToggle').addEventListener('click',()=>toggleManage());
+$('#accountAddForm').addEventListener('submit',addAccount);
+$('#accountOrganize').addEventListener('click',startOrganize);
+$('#orderCancel').addEventListener('click',stopOrganize);
+$('#orderSave').addEventListener('click',saveOrder);
 $('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});
 $('#factoryCount').addEventListener('input',previewFactory);
 $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
@@ -500,14 +657,16 @@ setInterval(()=>{$('#clock').textContent=new Date().toLocaleString('pt-BR',{time
 let lastFactory=0,lastRestart=0;
 setInterval(()=>{if(!account)return;refresh();
   if(state.view==='factory'||Date.now()-lastFactory>30000){lastFactory=Date.now();refreshFactory();}
-  if(Date.now()-lastRestart>20000){lastRestart=Date.now();refreshRestart();}},10000);
+  if(Date.now()-lastRestart>20000){lastRestart=Date.now();refreshRestart();}
+  if(state.view==='accounts'&&accountRequests.some(r=>r.status==='pending'))refreshRequests();},10000);
 window.addEventListener('focus',()=>{if(account){refresh();refreshRestart();}});
 if(import.meta.env.DEV&&location.hash.startsWith('#preview')){
   // Local design preview only (npm run dev → /#preview). Not in production builds.
-  import('./preview-data.js').then(({previewPayload})=>{
+  import('./preview-data.js').then(({previewPayload,previewRequests})=>{
     account={id:'preview'};showApp();latestHeartbeat=new Date().toISOString();
     link(true,'Online');apply(previewPayload());
     const q=new URLSearchParams(location.hash.slice(9));if(q.get('accent'))accent=applyAccent('#'+q.get('accent'),{persist:false});if(q.get('view'))view(q.get('view'));
+    if(q.get('manage')){accountRequests=previewRequests();toggleManage(true);} if(q.get('organize'))startOrganize(); if(q.get('open')){openItems.add(q.get('open'));render();}
   });
 }else if(!db)showLogin('Painel indisponível no momento.');
 else{

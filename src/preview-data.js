@@ -3,12 +3,15 @@
 export function previewPayload(){
   const now=Date.now();
   const names=Array.from({length:42},(_,i)=>`Exemplo${String(i+1).padStart(2,'0')}`);
-  const accounts=names.map((label,i)=>({trainer_id:String(100000000+i*7919),label,enabled:i%9!==4,available:i!==40}));
+  const accounts=names.map((label,i)=>({trainer_id:String(100000000+i*7919),label,enabled:i%9!==4,available:i!==40,
+    ...(i===41?{manual:true,linked:false}:{})}));
   const statuses=['done','done','done','partial','done','failed','done','done','done','done','done','done','partial','done','done','done','done','done','running'];
   const jobAccounts=statuses.map((status,i)=>({index:i+1,total:38,label:names[i],status,percent:status==='running'?62:100,
     phase:status==='running'?'Corridas diárias':status==='failed'?'HTTP 403 em tool/start_session':'Concluída',
     sections:{MISSÕES:{Diárias:'COLETADA',Semanais:status==='partial'?'PENDENTE':'COLETADA'},
-      CORRIDAS:{'Daily race':'3 CORRIDAS'},PRESENTES:{Caixa:'12 RECEBIDOS'},SALDO:{Carats:String(1200+i*37)},
+      DAILIES:{'Team Rank':i===2?'SUBIU F → D1 · 40.558 pts':'RANK F (2.261 pts) · JÁ NO MÁXIMO COM AS VETERANS ATUAIS',
+        'Daily Race':i%3===1?'LIBERA COM TEAM RANK MAIOR · ATUAL F':'3 CORRIDAS'},
+      GUILDA:{Guilda:i%3===1?'INDISPONÍVEL · API 205':'NADA PENDENTE'},PRESENTES:{Caixa:'12 RECEBIDOS'},SALDO:{Carats:String(1200+i*37)},
       ...(status==='failed'?{SISTEMA:{Diagnóstico:'HTTP 403 em tool/start_session · TYPE=text/html'}}:{})}}));
   const job={id:'00000000-0000-4000-8000-000000000001',status:'running',startedAt:new Date(now-38*60000).toISOString(),
     progress:{total:38,percent:62,phase:'Corridas diárias'},accounts:jobAccounts,
@@ -23,4 +26,12 @@ export function previewPayload(){
     scheduler:{enabled:true,state:'running',cycleKey:'2026-12-02',cycleStatus:'running',attempts:1,maxAttempts:3,resetTime:'12:00',jobId:job.id},
     carats:{totalEarned:184230,ratePerMinute:41.5},
   };
+}
+export function previewRequests(){
+  const at=new Date().toISOString();
+  return [
+    {id:'r3',kind:'remove',trainer_id:'100031676',label:null,status:'pending',message:'Fora das dailies. Será removida quando a rodada atual (ou a Factory) terminar.',created_at:at},
+    {id:'r2',kind:'add',trainer_id:'100324679',label:'Exemplo42',status:'done',message:'Conta Exemplo42 adicionada na posição 42. O primeiro acesso (Data Link) acontece na próxima rodada de dailies.',created_at:at},
+    {id:'r1',kind:'add',trainer_id:'100007919',label:'Repetida',status:'error',message:'Esta conta já está cadastrada (Exemplo02).',created_at:at},
+  ];
 }
