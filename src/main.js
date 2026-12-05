@@ -260,9 +260,10 @@ async function addAccount(event){
   const label=$('#addLabel').value.trim(),trainer=$('#addTrainer').value.trim(),password=$('#addPassword').value;
   const v=$('#addValidation');v.textContent='';
   if(requestsMissing){v.textContent='Rode setup/contas-manuais.sql no Supabase antes.';return;}
-  if(!label||[...label].length>15){v.textContent='Nome com 1 a 15 caracteres.';return;}
+  // Same rules as the worker (sanitize.validLabel) and the SQL function.
+  if(!label||[...label].length>15||/[<>\u0000-\u001f]/.test(label)){v.textContent='Nome com 1 a 15 caracteres, sem < ou >.';return;}
   if(!/^\d{6,20}$/.test(trainer)){v.textContent='Trainer ID: só números (6 a 20).';return;}
-  if(!password){v.textContent='Informe a senha do Data Link.';return;}
+  if(!password||password.length>64||/[\u0000-\u001f]/.test(password)){v.textContent='Senha do Data Link: 1 a 64 caracteres.';return;}
   const known=state.accounts.find(a=>String(a.trainer_id)===trainer);
   if(known){v.textContent=`Já cadastrada como ${known.label}.`;return;}
   if(state.accounts.some(a=>String(a.label).toLowerCase()===label.toLowerCase())){v.textContent='Já existe uma conta com este nome.';return;}
@@ -367,6 +368,10 @@ function renderHistory(){
 }
 
 /* ---------------- diagnostics ---------------- */
+const CYCLE={waiting:'Aguardando',uncertain:'Conferindo no jogo',...STATUS};
+const SCHED={disabled:'Desativado',ready:'Pronto para iniciar',running:'Executando',blocked:'Bloqueado',cooldown:'Aguardando nova tentativa',
+  exhausted:'Tentativas esgotadas','waiting-reset':'Aguardando o reset','paused-factory':'Pausado pela Factory',revalidating:'Conferindo no jogo',
+  'restart-stopping':'Reiniciando (parando etapa)','restart-blocked':'Reinício aguardando liberação','restart-queued':'Reinício na fila'};
 function kv(pairs){return pairs.map(([k,v])=>`<div><span>${safe(k)}</span><span>${safe(v??'—')}</span></div>`).join('');}
 function renderDiag(){
   const r=state.readiness,s=state.scheduler,v=r.clientVersions||{};
@@ -380,7 +385,7 @@ function renderDiag(){
     ...(r.blockedReasons||[]).map((x,i)=>[`Bloqueio ${i+1}`,hideInternals(x)]),
   ]);
   $('#schedulerList').innerHTML=kv([
-    ['Ativo',s.enabled?'sim':'não'],['Ciclo',s.cycleKey],['Status do ciclo',s.cycleStatus],['Estado',s.state],
+    ['Ativo',s.enabled?'sim':'não'],['Ciclo',s.cycleKey],['Status do ciclo',CYCLE[s.cycleStatus]||statusLabel(s.cycleStatus)],['Estado',SCHED[s.state]||s.state||'—'],
     ['Tentativas',`${s.attempts||0}/${s.maxAttempts||0}`],['Próxima tentativa',s.nextRetryAt?fmtTime(s.nextRetryAt):'—'],
     ['Reinício pendente',s.restartPending?'sim':'não'],['Motivo',s.reason?hideInternals(s.reason):'—'],['Erro de reinício',s.restartError?hideInternals(s.restartError):'—'],
     ['Última atualização',latestHeartbeat?fmtTime(latestHeartbeat):'—'],
@@ -544,7 +549,10 @@ async function clearFactoryLogs(){
 async function clearHistory(){
   if(!account||!confirm('Limpar o histórico de execuções? O total de Carats é mantido.'))return;
   const {error}=await db.from('oguri_panel_commands').insert({owner_id:account.id,kind:'clear_history'});
-  toast(error?'Não foi possível solicitar a limpeza.':'Limpeza solicitada.');
+  // The worker never clears while a run is active: say so instead of
+  // leaving the click looking ignored for hours.
+  const busy=!!state.running||currentJob()?.status==='running';
+  toast(error?'Não foi possível solicitar a limpeza.':busy?'Limpeza solicitada. Ela é aplicada quando a rodada atual terminar.':'Limpeza solicitada.');
 }
 
 /* ---------------- data ---------------- */

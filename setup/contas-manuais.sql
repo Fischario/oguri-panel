@@ -61,8 +61,10 @@ begin
   p_trainer_id := btrim(coalesce(p_trainer_id,''));
   p_label := btrim(coalesce(p_label,''));
   if p_trainer_id !~ '^[0-9]{6,20}$' then raise exception 'Trainer ID inválido.' using errcode = '22023'; end if;
-  if char_length(p_label) not between 1 and 15 then raise exception 'Nome deve ter de 1 a 15 caracteres.' using errcode = '22023'; end if;
-  if p_password is null or char_length(p_password) not between 1 and 64 then
+  if char_length(p_label) not between 1 and 15 or p_label ~ '[<>[:cntrl:]]' then
+    raise exception 'Nome deve ter de 1 a 15 caracteres, sem < ou >.' using errcode = '22023';
+  end if;
+  if p_password is null or char_length(p_password) not between 1 and 64 or p_password ~ '[[:cntrl:]]' then
     raise exception 'Senha do Data Link inválida.' using errcode = '22023';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(21470006, pg_catalog.hashtext(v_user::text || ':' || p_trainer_id));

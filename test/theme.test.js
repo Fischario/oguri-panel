@@ -40,5 +40,7 @@ test('backend names never reach the screen',async()=>{
     assert.equal(hideInternals(m),INTERNAL_MESSAGE,m);
   assert.equal(hideInternals('HTTP 403 em tool/start_session'),'HTTP 403 em tool/start_session');
   assert.equal(hideInternals('Corridas diárias'),'Corridas diárias');
+  // The GAME server is real information (blocks, pending races), not backend.
+  assert.equal(hideInternals('Bloqueio do servidor; causa ainda não confirmada.'),'Bloqueio do servidor; causa ainda não confirmada.');
   assert.equal(shortPhase('Supabase caiu'),'Não foi possível continuar');
 });

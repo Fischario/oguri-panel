@@ -3,7 +3,7 @@
 const has=(value,re)=>re.test(String(value||''));
 // Anything that names the backend (hosting, database, internal services,
 // credentials, env vars) never reaches the screen.
-const INTERNAL=/supabase|northflank|vercel|github|worker|\bSQL\b|\bRPC\b|PGRST|postgres|banco de dados|database|heartbeat|OGURI_[A-Z_]+|criptograf|token|auth.key|api\/|cofre|vault|servidor|backend/i;
+const INTERNAL=/supabase|northflank|vercel|github|worker|\bSQL\b|\bRPC\b|PGRST|postgres|banco de dados|database|heartbeat|OGURI_[A-Z_]+|criptograf|token|auth.key|api\/|cofre|vault|backend/i;
 export const INTERNAL_MESSAGE='Falha interna temporária';
 export function hideInternals(value){
   const raw=String(value??'');
