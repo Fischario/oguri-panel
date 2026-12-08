@@ -211,6 +211,12 @@
       <div class="grid-3">
         <section class="card">
           <header class="card-head"><h3>Novo lote</h3><span class="chip">até 10/h</span></header>
+          <form id="factoryPwdForm" class="form fac-pwd" autocomplete="off">
+            <label class="field"><span>Senha do Data Link das contas novas</span>
+              <input id="factoryPwd" type="password" autocomplete="new-password" maxlength="16" placeholder="8 a 16 letras e números"></label>
+            <small class="muted" id="factoryPwdState"></small>
+            <button class="btn wide" id="factoryPwdSubmit" type="submit">Salvar senha</button>
+          </form>
           <form id="factoryForm" class="form">
             <div class="form-row">
               <label class="field"><span>Prefixo</span><input id="factoryPrefix" value="Oguri" maxlength="15" required></label>

@@ -228,7 +228,8 @@ function renderAccounts(){
   }).join('')+(list.length>600?`<p class="more-note">+${list.length-600} contas · use a busca</p>`:''):'<p class="empty">Nenhuma conta encontrada.</p>');
 }
 
-const REQ_KIND={add:'Adicionar',remove:'Remover',reorder:'Nova ordem'};
+const REQ_KIND={add:'Adicionar',remove:'Remover',reorder:'Nova ordem',factory_password:'Senha da Factory'};
+let factoryPwdReq=null; // latest 'factory_password' request (status only; the password never comes back)
 const REQ_STATUS={pending:['pending','Na fila'],done:['done','Aplicado'],error:['failed','Recusado']};
 function renderRequests(){
   const box=$('#accountRequests');
@@ -244,7 +245,7 @@ async function refreshRequests(){
   if(!account||!db)return;
   const {data,error}=await db.from('oguri_account_requests')
     .select('id,kind,trainer_id,label,status,message,created_at,processed_at')
-    .order('created_at',{ascending:false}).limit(8);
+    .neq('kind','factory_password').order('created_at',{ascending:false}).limit(8);
   if(error){
     requestsMissing=['42P01','PGRST205'].includes(error.code)||/does not exist|schema cache/i.test(error.message||'');
     renderRequests();return;
@@ -559,11 +560,47 @@ async function refreshFactory(){
   const {data,error}=await db.from('oguri_factory_jobs').select('id,owner_id,prefix,start_index,count,status,processed_count,created_count,skipped_count,phase,last_label,last_error,events,created_at,started_at,completed_at').order('created_at',{ascending:false}).limit(15);
   if(error){if(state.view==='factory')toast('Não foi possível ler os lotes da Factory.');return;}
   factoryRuns=data||[];renderFactory();
+  const pwd=await db.from('oguri_account_requests').select('status,message,created_at')
+    .eq('kind','factory_password').order('created_at',{ascending:false}).limit(1);
+  if(!pwd.error){factoryPwdReq=pwd.data?.[0]||null;renderFactoryPwd();}
+}
+// Factory gives every new account this Data Link password. It is set once per
+// user and travels like a manual account's password: the worker stores it in
+// the encrypted vault and erases it from the request.
+function renderFactoryPwd(){
+  const el=$('#factoryPwdState');if(!el)return;
+  const has=state.factory?.hasPassword===true,req=factoryPwdReq;
+  let text='',tone='';
+  if(req?.status==='pending')text='Enviada. O worker salva em até 30 s.';
+  else if(req?.status==='error'&&!has&&!/Substituído/.test(req.message||'')){text=hideInternals(req.message||'Não foi possível salvar.');tone='bad';}
+  else if(has){text='Senha definida. Para trocar, digite outra (as contas já criadas não mudam).';tone='ok';}
+  else if(state.factory){text='Defina a senha antes de criar o primeiro lote.';tone='bad';}
+  el.textContent=text;el.dataset.tone=tone;
+}
+async function saveFactoryPwd(e){
+  e.preventDefault();
+  if(!account||!db)return;
+  const input=$('#factoryPwd'),pwd=input.value;
+  if(!/^[A-Za-z0-9]{8,16}$/.test(pwd)||!/[A-Za-z]/.test(pwd)||!/[0-9]/.test(pwd))
+    return toast('Senha: 8 a 16 letras e números, com pelo menos uma letra e um número.');
+  const btn=$('#factoryPwdSubmit');btn.disabled=true;
+  try{
+    const {error}=await db.rpc('oguri_request_factory_password',{p_password:pwd});
+    if(error){
+      if(error.code==='PGRST202'||/function .* does not exist|schema cache/i.test(error.message||''))
+        throw new Error('Rode setup/factory-senha.sql no Supabase antes.');
+      throw error;
+    }
+    input.value='';toast('Senha enviada. O worker salva em até 30 s.');
+    factoryPwdReq={status:'pending'};renderFactoryPwd();
+  }catch(err){toast(err?.message||'Não foi possível enviar a senha.');}
+  finally{btn.disabled=false;}
 }
 async function startFactory(e){
   e.preventDefault();
   if(!account||!db||factoryBusy)return;
   const p=factoryNames();if(p.error)return toast(p.error);
+  if(state.factory&&!state.factory.hasPassword)return toast('Salve antes a senha do Data Link das contas novas.');
   if(!$('#factoryAck').checked)return toast('Confirme a operação antes de iniciar.');
   if(!confirm(`Criar ${p.count} conta(s), de ${p.names[0]} até ${p.names.at(-1)}?`))return;
   $('#factoryStartButton').disabled=true;
@@ -661,7 +698,7 @@ function apply(payload){
   for(const [id,entry] of pendingToggles){const row=state.accounts.find(a=>String(a.trainer_id)===id);if(row&&row.enabled===entry.desired)pendingToggles.delete(id);}
   persistToggles();
   state.jobs=payload.jobs?.jobs||[];state.running=payload.jobs?.running||null;state.last=payload.jobs?.last||null;
-  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};state.steam=payload.steam||null;
+  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};state.steam=payload.steam||null;state.factory=payload.factory||null;renderFactoryPwd();
   setCarats(payload.carats||state.carats,caratVisible===null);
   render();
 }
@@ -683,14 +720,35 @@ async function refresh(){
       latestHeartbeat=data.heartbeat_at;if(changed)apply(data.payload);
       const age=Date.now()-Date.parse(latestHeartbeat);
       link(age<135000,age<135000?'Online':`Sem sinal há ${Math.round(age/60000)} min`);
-    }else link(false,'Aguardando conexão');
+    }else{
+      // No worker has published for THIS user yet: show an empty panel.
+      if(state.accounts.length||state.jobs.length)clearUserData();
+      link(false,'Aguardando o worker desta conta');
+    }
   }catch{link(false,'Sem conexão');}
   finally{loading=false;}
 }
 
 /* ---------------- auth ---------------- */
+// Everything shown belongs to the signed-in user. On sign-out, or when a
+// different user signs in on the same tab, wipe it all from memory and from
+// the screen: the next user must never see the previous one's data.
+function clearUserData(){
+  Object.assign(state,{accounts:[],jobs:[],last:null,running:null,readiness:{},scheduler:{},
+    carats:{totalEarned:0,ratePerMinute:0},steam:null,factory:null,selected:null});
+  factoryPwdReq=null;
+  latestHeartbeat=null;factoryRuns=[];factoryBusy=false;restartQueued=false;restartCommandError=false;
+  accountRequests=[];requestsMissing=false;orderDraft=null;
+  steamReq=null;steamMissing=false;clearTimeout(steamTimer);
+  pendingToggles.clear();persistToggles();openItems.clear();
+  qSource.o=new Map();qSource.h=new Map();htmlCache.clear();liveBarKey=null;
+  caratVisible=null;setCarats({totalEarned:0,ratePerMinute:0},true);
+  render();renderFactory();renderRequests();
+  link(false,'Aguardando conexão');
+}
+
 function hideBoot(){const b=$('#bootScreen');if(!b||b.hidden)return;b.classList.add('out');setTimeout(()=>{b.hidden=true;},260);}
-function showLogin(msg=''){account=null;hideBoot();$('#shell').hidden=true;$('#authScreen').hidden=false;$('#authError').textContent=msg;}
+function showLogin(msg=''){if(account)clearUserData();account=null;hideBoot();$('#shell').hidden=true;$('#authScreen').hidden=false;$('#authError').textContent=msg;}
 function showApp(){hideBoot();$('#authError').textContent='';$('#shell').hidden=false;$('#authScreen').hidden=true;}
 async function activate(session){
   if(!session?.user){showLogin();return;}
@@ -698,6 +756,7 @@ async function activate(session){
     const {data,error}=await db.from('oguri_owner_access').select('user_id').eq('user_id',session.user.id).maybeSingle();
     if(error)throw error;
     if(!data)throw new Error('Este usuário não possui acesso ao painel.');
+    if(account?.id!==session.user.id)clearUserData();
     account=session.user;await refresh().catch(()=>{});showApp();await refreshFactory();await refreshRestart();
   }catch(e){await db.auth.signOut();showLogin(e.message||'Acesso indisponível.');}
 }
@@ -732,6 +791,7 @@ $('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFact
 $('#factoryCount').addEventListener('input',previewFactory);
 $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
 $('#factoryForm').addEventListener('submit',startFactory);
+$('#factoryPwdForm').addEventListener('submit',saveFactoryPwd);
 $('#factoryRefresh').addEventListener('click',refreshFactory);
 $('#factoryClear').addEventListener('click',clearFactoryLogs);
 $('#jobList').addEventListener('click',e=>{const id=e.target.closest('[data-job]')?.dataset.job;if(id){state.selected=id;renderHistory();}});

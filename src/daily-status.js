@@ -30,6 +30,8 @@ export function dailyUiState({scheduler={},job=null,issues=[],factoryRecovery={}
     title:'Reiniciando',label:'NA FILA',detail:state==='restart-stopping'?'Encerrando etapa atual':
       state==='restart-blocked'?'Aguardando liberação':'Preparando execução',tone:'normal'};
   if(restartCommandError)return {title:'Reinício indisponível',label:'FALHA',detail:'Tente novamente',tone:'error'};
+  // Nothing published yet (no worker for this user, or just signed in).
+  if(scheduler.enabled===undefined)return {title:'Aguardando conexão',label:'OFFLINE',detail:'',tone:'normal'};
   if(!scheduler.enabled)return {title:'Rotina desativada',label:'PAUSADA',detail:'',tone:'normal'};
   if(factoryRecovery.status==='failed')return {title:'Pausado',label:'ATENÇÃO',detail:'Factory indisponível',tone:'error'};
   if(factoryRecovery.status==='recovering')return {title:'Aguardando',label:'NA FILA',detail:'Factory em andamento',tone:'normal'};

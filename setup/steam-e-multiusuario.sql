@@ -93,6 +93,9 @@ alter table public.oguri_steam_logins enable row level security;
 revoke all on public.oguri_steam_logins from anon, authenticated;
 grant select (id, account_name, status, guard_kind, guard_detail, message, steam_id_tail, created_at, updated_at)
   on public.oguri_steam_logins to authenticated;
+-- O worker (chave secreta) lê os pedidos e atualiza o andamento. Este projeto
+-- não dá essa permissão sozinho em tabelas novas.
+grant select, update on public.oguri_steam_logins to service_role;
 drop policy if exists oguri_steam_logins_owner_read on public.oguri_steam_logins;
 create policy oguri_steam_logins_owner_read on public.oguri_steam_logins
   for select to authenticated

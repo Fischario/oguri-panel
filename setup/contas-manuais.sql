@@ -33,6 +33,8 @@ revoke all on public.oguri_account_requests from anon, authenticated;
 grant select (id, kind, trainer_id, label, status, message, created_at, processed_at)
   on public.oguri_account_requests to authenticated;
 
+-- O worker (chave secreta) lê os pedidos e marca o resultado.
+grant select, update on public.oguri_account_requests to service_role;
 drop policy if exists oguri_account_requests_owner_read on public.oguri_account_requests;
 create policy oguri_account_requests_owner_read on public.oguri_account_requests
   for select to authenticated

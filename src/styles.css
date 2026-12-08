@@ -423,3 +423,7 @@ select.search{width:auto}
 .steam-code input{font-family:var(--mono);letter-spacing:.3em;text-transform:uppercase;max-width:12ch}
 .steam-how h4{margin:16px 0 6px}
 .steam-how ul{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.45}
+
+/* Factory: Data Link password for new accounts */
+.fac-pwd{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+#factoryPwdState[data-tone="bad"]{color:var(--err)} #factoryPwdState[data-tone="ok"]{color:var(--ok)}
