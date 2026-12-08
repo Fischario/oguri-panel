@@ -22,6 +22,7 @@
     <symbol id="i-mark" viewBox="0 0 100 100"></symbol>
     <symbol id="i-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/><path d="M4 20h16"/></symbol>
     <symbol id="i-accounts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.8c1.8.7 3 2.4 3.5 5.2"/></symbol>
+    <symbol id="i-steam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8"/><path d="M16 7l2.5 2.5"/><path d="M14 9l2 2"/></symbol>
     <symbol id="i-factory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20V10l5 3V10l5 3V5h4l1 15z"/><path d="M3 20h18"/></symbol>
     <symbol id="i-runs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 2"/></symbol>
     <symbol id="i-diag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l2.5-6 4 12 2.5-6H22"/></symbol>
@@ -62,6 +63,7 @@
     <nav class="rail-nav" aria-label="Navegação">
       <button class="nav active" data-view="overview" type="button" title="Painel"><svg><use href="#i-overview"/></svg><span>Painel</span></button>
       <button class="nav" data-view="accounts" type="button" title="Contas"><svg><use href="#i-accounts"/></svg><span>Contas</span></button>
+      <button class="nav" data-view="steam" type="button" title="Steam"><svg><use href="#i-steam"/></svg><span>Steam</span></button>
       <button class="nav" data-view="factory" type="button" title="Factory"><svg><use href="#i-factory"/></svg><span>Factory</span></button>
       <button class="nav" data-view="runs" type="button" title="Histórico"><svg><use href="#i-runs"/></svg><span>Histórico</span></button>
       <button class="nav" data-view="diag" type="button" title="Diagnóstico"><svg><use href="#i-diag"/></svg><span>Diagnóstico</span><em class="nav-alert" id="diagAlert" hidden></em></button>
@@ -164,6 +166,44 @@
           <div class="row gap"><button class="btn ghost small" id="orderCancel" type="button">Cancelar</button><button class="btn primary small" id="orderSave" type="button">Salvar ordem</button></div>
         </div>
       </section>
+    </section>
+
+    <!-- Steam -->
+    <section class="view" id="view-steam">
+      <div class="split steam-split">
+        <section class="card">
+          <header class="card-head"><h3>Conta Steam</h3><span class="pill" id="steamBadge">—</span></header>
+          <p class="muted small" id="steamSummary">Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.</p>
+          <div class="alert" id="steamSetup" hidden></div>
+          <form id="steamForm" class="form" autocomplete="off">
+            <label class="field"><span>Usuário Steam (nome de login, não o apelido)</span><input id="steamUser" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="username" required></label>
+            <label class="field"><span>Senha da Steam</span><input id="steamPassword" type="password" maxlength="128" autocomplete="current-password" required></label>
+            <details class="steam-advanced">
+              <summary>Avançado: authenticator secret</summary>
+              <label class="field"><span>shared_secret (opcional)</span><input id="steamShared" type="password" maxlength="64" spellcheck="false" autocomplete="off"></label>
+              <small class="muted">Só se você tem o backup do autenticador. Com ele o worker responde ao Steam Guard sozinho e você não precisa digitar código. Não fica salvo.</small>
+            </details>
+            <div class="row gap"><button class="btn primary" id="steamSubmit" type="submit">Entrar na Steam</button><small id="steamValidation" class="validation" role="alert"></small></div>
+          </form>
+        </section>
+        <section class="card">
+          <header class="card-head"><h3>Andamento</h3><span class="pill" id="steamReqBadge">—</span></header>
+          <p class="steam-msg" id="steamMessage" aria-live="polite">Nenhum login enviado ainda.</p>
+          <form id="steamCodeForm" class="form steam-code" autocomplete="off" hidden>
+            <label class="field"><span>Código do Steam Guard</span><input id="steamCode" maxlength="5" inputmode="latin" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code" placeholder="XXXXX" aria-describedby="steamMessage"></label>
+            <div class="row gap"><button class="btn primary" id="steamCodeSubmit" type="submit">Enviar código</button><button class="btn ghost small danger" id="steamCancel" type="button">Cancelar login</button></div>
+          </form>
+          <div class="steam-how">
+            <h4>Como funciona</h4>
+            <ul class="muted small">
+              <li>Depois de clicar em Entrar, aprove o login no app Steam do celular ou digite aqui o código que chegar.</li>
+              <li>A senha é criptografada neste navegador e só o seu worker consegue abrir. Ela não fica guardada: o worker guarda só a sessão da Steam, dentro do cofre criptografado.</li>
+              <li>O worker confere se o Umamusume está na biblioteca antes de salvar.</li>
+              <li>Entrar de novo com a mesma Steam só renova a sessão. Uma Steam diferente é recusada enquanto houver contas no cofre.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
     </section>
 
     <!-- Factory -->

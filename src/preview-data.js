@@ -25,7 +25,11 @@ export function previewPayload(){
       clientVersions:{appVersion:'1.36.0',resourceVersion:'10009100',source:'confirmed_session'}},
     scheduler:{enabled:true,state:'running',cycleKey:'2026-12-02',cycleStatus:'running',attempts:1,maxAttempts:3,resetTime:'12:00',jobId:job.id},
     carats:{totalEarned:184230,ratePerMinute:41.5},
+    steam:{enabled:true,configured:true,steamIdTail:'0245',busy:false,publicKey:'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='},
   };
+}
+export function previewSteamRequest(){
+  return {id:'s1',account_name:'exemplo_login',status:'needs_code',guard_kind:'app',message:'Aprove o login no app Steam do celular, ou digite o código do Steam Guard.',created_at:new Date().toISOString()};
 }
 export function previewRequests(){
   const at=new Date().toISOString();

@@ -411,3 +411,15 @@ select.search{width:auto}
 @keyframes boot-pulse{50%{transform:scale(.94);opacity:.8}}
 @media (prefers-reduced-motion:reduce){.boot-ring{animation-duration:3s}.boot-spin .mark{animation:none}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Steam tab */
+@container (min-width:820px){.steam-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.steam-advanced{border:1px solid var(--line2);border-radius:var(--r);padding:8px 10px}
+.steam-advanced summary{cursor:pointer;font-size:.85rem;color:var(--muted);font-weight:600}
+.steam-advanced[open] summary{margin-bottom:8px}
+.steam-advanced .field{margin-bottom:6px}
+.steam-msg{margin:0 0 12px;line-height:1.5}
+.steam-msg.err{color:var(--err)}
+.steam-code input{font-family:var(--mono);letter-spacing:.3em;text-transform:uppercase;max-width:12ch}
+.steam-how h4{margin:16px 0 6px}
+.steam-how ul{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.45}

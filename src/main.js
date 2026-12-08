@@ -4,6 +4,7 @@ import {dailyUiState, shortPhase, hideInternals} from './daily-status.js';
 import {PRESETS, DEFAULT_ACCENT, applyAccent, loadAccent, normalizeHex, hexToHsl, hslToHex, barTone} from './theme.js';
 import {logoInner} from './logo.js';
 import {stageText,stageTone,hiddenStage,teamRankUp} from './stage-format.js';
+import {sealSteamLogin,steamLoginProblem,STEAM_STATUS,steamActive} from './steam-box.js';
 
 applyAccent(loadAccent(),{persist:false});
 document.getElementById('i-mark').innerHTML=logoInner('mk');
@@ -39,7 +40,7 @@ const stagesMarkup = record => {
   return cells.length?`<div class="stages">${cells.join('')}</div>`:'<p class="empty">Sem etapas registradas ainda.</p>';
 };
 
-const state={accounts:[],jobs:[],last:null,running:null,readiness:{},scheduler:{},carats:{totalEarned:0,ratePerMinute:0},selected:null,view:'overview'};
+const state={accounts:[],jobs:[],last:null,running:null,readiness:{},scheduler:{},carats:{totalEarned:0,ratePerMinute:0},steam:null,selected:null,view:'overview'};
 let account=null,latestHeartbeat=null,loading=false,toastTimer=null;
 let factoryRuns=[],factoryBusy=false,factoryStartChanged=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
@@ -83,10 +84,11 @@ function view(name){
   state.view=name;
   $$('.view').forEach(e=>e.classList.toggle('visible',e.id===`view-${name}`));
   $$('.nav').forEach(e=>e.classList.toggle('active',e.dataset.view===name));
-  $('#currentViewName').textContent={overview:'Painel',accounts:'Contas',factory:'Factory',runs:'Histórico',diag:'Diagnóstico',settings:'Ajustes'}[name]||'Painel';
+  $('#currentViewName').textContent={overview:'Painel',accounts:'Contas',steam:'Steam',factory:'Factory',runs:'Histórico',diag:'Diagnóstico',settings:'Ajustes'}[name]||'Painel';
   if(name==='factory')void refreshFactory();
   if(name==='settings')renderSettings();
   if(name==='accounts')void refreshRequests();
+  if(name==='steam')void refreshSteam();
   render();
 }
 
@@ -350,6 +352,92 @@ async function toggleAccount(event){
   }
 }
 
+/* ---------------- steam ---------------- */
+// Steam sign-in (setup/steam-e-multiusuario.sql). The worker picks the request
+// up within ~15 s and then waits for Steam Guard (app approval or a code).
+let steamReq=null,steamMissing=false,steamBusy=false,steamTimer=null;
+function steamSetupNote(){
+  if(steamMissing)return 'Para ativar, rode o arquivo <b>setup/steam-e-multiusuario.sql</b> no SQL Editor do Supabase e reinicie o worker.';
+  if(!state.steam)return latestHeartbeat?'O worker ainda está numa versão antiga. Atualize o worker para cadastrar a Steam por aqui.':'Aguardando o worker ficar online.';
+  if(!state.steam.enabled)return 'O banco já está pronto, mas o worker ainda não reiniciou com ele. Reinicie o worker (ou faça o próximo push).';
+  return '';
+}
+function renderSteam(){
+  const note=steamSetupNote();
+  // A login that just finished counts at once (the worker's snapshot can take
+  // up to a minute to say the same).
+  const justDone=steamReq?.status==='done';
+  const s={...(state.steam||{}),...(justDone?{configured:true,steamIdTail:steamReq.steam_id_tail||state.steam?.steamIdTail}:{})};
+  const badge=$('#steamBadge');
+  badge.textContent=s.configured?`Conectada${s.steamIdTail?` · final ${s.steamIdTail}`:''}`:'Não cadastrada';
+  badge.className=`pill ${s.configured?'ok':'warn'}`;
+  $('#steamSummary').textContent=s.configured?
+    'O worker já entra sozinho com esta Steam. Entre de novo só se a sessão expirar, ou para colocar a Steam num worker novo.':
+    'Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.';
+  // One <span>: .alert is a grid and would put each piece on its own line.
+  const setup=$('#steamSetup');setup.hidden=!note;setup.innerHTML=note?`<span>${note}</span>`:'';
+  const active=steamActive(steamReq?.status);
+  $('#steamSubmit').disabled=!!note||steamBusy||active;
+  $('#steamSubmit').textContent=active?'Login em andamento…':s.configured?'Entrar de novo':'Entrar na Steam';
+  const [cls,label]=STEAM_STATUS[steamReq?.status]||['','—'];
+  const rb=$('#steamReqBadge');rb.hidden=!steamReq;rb.textContent=label;rb.className=`pill ${cls}`;
+  const msg=$('#steamMessage');
+  msg.textContent=steamReq?(steamReq.message||(steamReq.status==='pending'?'Na fila. O worker começa em até 15 s.':'—')):'Nenhum login enviado ainda.';
+  msg.classList.toggle('err',steamReq?.status==='error');
+  const form=$('#steamCodeForm');form.hidden=!active;
+  $('#steamCode').closest('.field').hidden=steamReq?.status!=='needs_code';
+  $('#steamCodeSubmit').hidden=steamReq?.status!=='needs_code';
+  clearTimeout(steamTimer);
+  // While a login is open, follow it closely (Steam Guard waits for you).
+  if(active&&state.view==='steam')steamTimer=setTimeout(()=>void refreshSteam(),2500);
+}
+async function refreshSteam(){
+  if(!account||!db)return;
+  const {data,error}=await db.from('oguri_steam_logins').select('id,account_name,status,guard_kind,guard_detail,message,steam_id_tail,created_at,updated_at')
+    .order('created_at',{ascending:false}).limit(1);
+  if(error){steamMissing=['42P01','PGRST205'].includes(error.code)||/does not exist|schema cache/i.test(error.message||'');}
+  else{steamMissing=false;steamReq=data?.[0]||null;}
+  if(state.view==='steam')renderSteam();
+}
+async function startSteamLogin(event){
+  event.preventDefault();
+  if(!account||!db||steamBusy)return;
+  const accountName=$('#steamUser').value.trim(),password=$('#steamPassword').value,sharedSecret=$('#steamShared').value.trim();
+  const v=$('#steamValidation');v.textContent='';
+  const problem=steamLoginProblem({accountName,password});if(problem){v.textContent=problem;return;}
+  if(state.steam?.configured&&!confirm('Já existe uma Steam cadastrada. Entrar de novo com a MESMA conta só renova a sessão; uma conta diferente será recusada se houver contas no cofre. Continuar?'))return;
+  steamBusy=true;renderSteam();
+  try{
+    const box=await sealSteamLogin({publicKey:state.steam?.publicKey,accountName,password,sharedSecret});
+    const {error}=await db.rpc('oguri_steam_login_start',{p_account_name:accountName,p_box:box});
+    if(error)throw error;
+    $('#steamPassword').value='';$('#steamShared').value='';
+    toast('Login enviado. Fique de olho no app Steam do celular.');
+    await refreshSteam();
+  }catch(error){v.textContent=error?.message||'Não foi possível enviar o login.';}
+  finally{steamBusy=false;renderSteam();}
+}
+async function sendSteamCode(event){
+  event.preventDefault();
+  if(!steamReq||!db)return;
+  const code=$('#steamCode').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{5}$/.test(code)){toast('O código tem 5 letras ou números.');return;}
+  const btn=$('#steamCodeSubmit');btn.disabled=true;
+  try{
+    const {data,error}=await db.rpc('oguri_steam_login_code',{p_id:steamReq.id,p_code:code});
+    if(error)throw error;
+    $('#steamCode').value='';
+    toast(data?'Código enviado ao worker.':'Este login não está mais esperando código.');
+    await refreshSteam();
+  }catch(error){toast(error?.message||'Não foi possível enviar o código.');}
+  finally{btn.disabled=false;}
+}
+async function cancelSteamLogin(){
+  if(!steamReq||!db)return;
+  try{const {error}=await db.rpc('oguri_steam_login_cancel',{p_id:steamReq.id});if(error)throw error;toast('Login cancelado.');await refreshSteam();}
+  catch(error){toast(error?.message||'Não foi possível cancelar.');}
+}
+
 /* ---------------- history ---------------- */
 function renderHistory(){
   if(!state.selected||!state.jobs.some(j=>j.id===state.selected))state.selected=state.jobs[0]?.id||null;
@@ -562,6 +650,7 @@ function render(){
   if(state.view==='runs')renderHistory();
   if(state.view==='diag')renderDiag(); else renderDiagAlertOnly();
   if(state.view==='factory')renderFactory();
+  if(state.view==='steam')renderSteam();
 }
 function renderDiagAlertOnly(){
   const job=currentJob();
@@ -572,7 +661,7 @@ function apply(payload){
   for(const [id,entry] of pendingToggles){const row=state.accounts.find(a=>String(a.trainer_id)===id);if(row&&row.enabled===entry.desired)pendingToggles.delete(id);}
   persistToggles();
   state.jobs=payload.jobs?.jobs||[];state.running=payload.jobs?.running||null;state.last=payload.jobs?.last||null;
-  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};
+  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};state.steam=payload.steam||null;
   setCarats(payload.carats||state.carats,caratVisible===null);
   render();
 }
@@ -586,7 +675,8 @@ async function refresh(){
   if(!account||!db||loading)return;
   loading=true;
   try{
-    const {data,error}=await db.from('oguri_monitor_state').select('payload,heartbeat_at').eq('id',1).maybeSingle();
+    // One monitor row per user (multi-user schema); RLS also limits it to the owner.
+    const {data,error}=await db.from('oguri_monitor_state').select('payload,heartbeat_at').eq('owner_id',account.id).maybeSingle();
     if(error)throw error;
     if(data?.payload){
       const changed=data.heartbeat_at!==latestHeartbeat;
@@ -635,6 +725,9 @@ $('#accountAddForm').addEventListener('submit',addAccount);
 $('#accountOrganize').addEventListener('click',startOrganize);
 $('#orderCancel').addEventListener('click',stopOrganize);
 $('#orderSave').addEventListener('click',saveOrder);
+$('#steamForm').addEventListener('submit',startSteamLogin);
+$('#steamCodeForm').addEventListener('submit',sendSteamCode);
+$('#steamCancel').addEventListener('click',cancelSteamLogin);
 $('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});
 $('#factoryCount').addEventListener('input',previewFactory);
 $('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
@@ -670,11 +763,11 @@ setInterval(()=>{if(!account)return;refresh();
 window.addEventListener('focus',()=>{if(account){refresh();refreshRestart();}});
 if(import.meta.env.DEV&&location.hash.startsWith('#preview')){
   // Local design preview only (npm run dev → /#preview). Not in production builds.
-  import('./preview-data.js').then(({previewPayload,previewRequests})=>{
+  import('./preview-data.js').then(({previewPayload,previewRequests,previewSteamRequest})=>{
     account={id:'preview'};showApp();latestHeartbeat=new Date().toISOString();
     link(true,'Online');apply(previewPayload());
     const q=new URLSearchParams(location.hash.slice(9));if(q.get('accent'))accent=applyAccent('#'+q.get('accent'),{persist:false});if(q.get('view'))view(q.get('view'));
-    if(q.get('manage')){accountRequests=previewRequests();toggleManage(true);} if(q.get('organize'))startOrganize(); if(q.get('open')){openItems.add(q.get('open'));render();}
+    if(q.get('manage')){accountRequests=previewRequests();toggleManage(true);} if(q.get('organize'))startOrganize(); if(q.get('open')){openItems.add(q.get('open'));render();} if(q.get('steam')==='1'){steamReq=previewSteamRequest();renderSteam();} if(q.get('steam')==='new'){state.steam={...state.steam,configured:false,steamIdTail:''};steamMissing=q.get('sql')==='0';renderSteam();}
   });
 }else if(!db)showLogin('Painel indisponível no momento.');
 else{
