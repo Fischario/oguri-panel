@@ -427,3 +427,22 @@ select.search{width:auto}
 /* Factory: Data Link password for new accounts */
 .fac-pwd{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 #factoryPwdState[data-tone="bad"]{color:var(--err)} #factoryPwdState[data-tone="ok"]{color:var(--ok)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;border:1px solid var(--line2);background:transparent;color:var(--muted);font:600 12px var(--mono);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.seg button em{font-style:normal;opacity:.75}
+.seg button:hover{color:var(--text,inherit);border-color:var(--line2)}
+.seg button.active{color:var(--accent-text);border-color:color-mix(in oklab,var(--accent) 45%,transparent);background:var(--tint)}
+.queue-card{grid-template-rows:auto auto minmax(0,1fr)}
+.live-card{grid-template-rows:auto minmax(0,1fr) auto}
+.live-list{gap:6px}
+.run-item{grid-template-columns:minmax(0,1fr) auto}
+.run-item .bar{grid-column:1/-1;height:5px}
+.run-item .pct{color:var(--accent-text);font-size:12px;font-weight:600}
+@media (min-width:640px){.queue-card{grid-template-rows:auto auto minmax(0,1fr)}.live-card{grid-template-rows:auto minmax(0,1fr) auto}.live-list{min-height:0;max-height:none}}
+.stack{display:grid;gap:var(--gap);align-content:start;min-width:0}
+.steam-tails{display:flex;flex-wrap:wrap;gap:6px}
+.split-form{display:grid;grid-template-columns:minmax(0,180px) auto;align-items:end;gap:10px 12px}
+.split-form .muted,.split-form .validation{grid-column:1/-1;margin:0}
+.live-list{min-height:72px}
+.live-card .live-feed .log{max-height:180px}
+.split-form .btn{justify-self:start}

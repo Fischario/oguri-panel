@@ -46,7 +46,7 @@ let factoryRuns=[],factoryBusy=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
 let caratTarget=0,caratVisible=null,caratTimer=null;
 const openItems=new Set();
-const qSource={o:new Map(),h:new Map()};
+const qSource={o:new Map(),h:new Map(),r:new Map()};
 const LIST_CAP=250;
 // Skip DOM work when nothing changed (big lists made every poll janky).
 const htmlCache=new Map();
@@ -140,39 +140,39 @@ function renderOverview(){
   banner.className=`alert ${job?.status==='failed'||state.scheduler.state==='exhausted'?'err':''}`;
   banner.innerHTML=uniq.length?`<b>Atenção</b><ul>${uniq.slice(0,5).map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:'';
 
-  // Live account
-  const now=running?accounts.find(a=>a.status==='running')||accounts.at(-1):accounts.at(-1);
-  $('#liveIndex').textContent=now?`${now.index}/${now.total}`:'—';
-  setHTML('#liveHead',now?`<div class="live-name"><strong>${safe(now.label)}</strong>${pill(now.status)}</div>`:
-    '<p class="empty">Nenhuma conta processada neste ciclo.</p>');
-  setHTML('#liveBody',now?`<small class="muted">${safe(hideInternals(now.phase||''))}</small>${stagesMarkup(now)}`:'');
-  setLiveBar(now);
+  const phase2=state.scheduler.phase2;
+  const pc=$('#phaseChip');
+  pc.hidden=!running&&!phase2;
+  pc.textContent=phase2==='rodando'?'2ª fase · stories':phase2==='feita'?'2 fases feitas':phase2==='pendente'?'1ª fase feita':'1ª fase · dailies';
+
+  const now=running?accounts.filter(a=>a.status==='running'):[];
+  const steams=Number(state.steams?.dailies)||0;
+  $('#liveIndex').textContent=running?`${now.length}${steams?` de ${steams} Steams`:''}`:'—';
+  qSource.r=new Map(now.map(a=>[`r${a.index}`,a]));
+  setHTML('#liveList',now.length?now.map(a=>{const k=`r${a.index}`,p=Math.max(0,Math.min(100,Number(a.percent)||0));
+    return `<button type="button" class="q-item run-item" data-q="${safe(k)}"><div><b>${safe(a.label)}</b><small>${safe(shortPhase(a.phase||'',70))}</small></div><span class="mono pct">${p}%</span><div class="bar live-bar running"><i style="transform:scaleX(${p/100})"></i></div>${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;}).join(''):
+    `<p class="empty">${running?'Preparando as próximas contas…':'Nenhuma conta rodando agora.'}</p>`);
 
   const feed=(job?.logs||[]).slice(-30).reverse().map(l=>`${shortTime(l.at)}  ${hideInternals(l.text)}`).join('\n');
-  const logBox=$('#liveLog');const feedText=feed||'Sem atividades.';
-  if(logBox.textContent!==feedText)logBox.textContent=feedText;
-  const term=$('#queueFilter').value.trim().toLowerCase();
-  const list=accounts.filter(a=>!term||String(a.label).toLowerCase().includes(term)).slice().reverse();
-  qSource.o=new Map(list.map(a=>[`o${a.index}`,a]));
-  setHTML('#overviewAccounts',list.length?list.slice(0,LIST_CAP).map(a=>qItem(a,'o',shortPhase(a.phase||'',80))).join('')+
-    (list.length>LIST_CAP?`<p class="more-note">+${list.length-LIST_CAP} contas · use o filtro</p>`:''):'<p class="empty">Fila vazia.</p>');
-}
+  $('#liveFeed').hidden=!feed;
+  const logBox=$('#liveLog');if(logBox.textContent!==feed)logBox.textContent=feed;
 
-// The running account's bar is one persistent element: only its value changes,
-// so CSS can glide between updates instead of redrawing it at the new width.
-let liveBarKey=null;
-function setLiveBar(now){
-  const wrap=$('#liveBarWrap'),bar=$('#liveBar');
-  wrap.hidden=!now;if(!now){liveBarKey=null;return;}
-  const key=`${now.index}:${now.label}`,value=Math.max(0,Math.min(1,(Number(now.percent)||0)/100));
-  if(key!==liveBarKey){
-    // New account: start from empty without animating backwards.
-    bar.style.transition='none';bar.style.transform='scaleX(0)';void bar.offsetWidth;bar.style.transition='';
-    liveBarKey=key;
-  }
-  bar.style.transform=`scaleX(${value})`;
-  wrap.classList.toggle('running',now.status==='running');
+  const issue=a=>['failed','partial','interrupted'].includes(a.status);
+  const groups={all:accounts.filter(a=>a.status!=='running'),queued:accounts.filter(a=>a.status==='queued'),
+    done:accounts.filter(a=>a.status==='done'||a.status==='skipped'),issue:accounts.filter(issue)};
+  $('#segAll').textContent=groups.all.length;$('#segQueued').textContent=groups.queued.length;
+  $('#segDone').textContent=groups.done.length;$('#segIssue').textContent=groups.issue.length;
+  $$('#queueScope button').forEach(b=>b.classList.toggle('active',b.dataset.scope===queueScope));
+  const rank=a=>issue(a)?0:a.status==='queued'?1:2;
+  const term=$('#queueFilter').value.trim().toLowerCase();
+  const list=groups[queueScope].filter(a=>!term||String(a.label).toLowerCase().includes(term))
+    .slice().sort((x,y)=>rank(x)-rank(y)||(rank(x)===2?y.index-x.index:x.index-y.index));
+  qSource.o=new Map(list.map(a=>[`o${a.index}`,a]));
+  const empty={all:'Nenhuma conta neste lote ainda.',queued:'Nenhuma conta esperando.',done:'Nenhuma conta concluída ainda.',issue:'Nenhuma conta com problema.'}[queueScope];
+  setHTML('#overviewAccounts',list.length?list.slice(0,LIST_CAP).map(a=>qItem(a,'o',shortPhase(a.phase||'',80))).join('')+
+    (list.length>LIST_CAP?`<p class="more-note">+${list.length-LIST_CAP} contas · use o filtro</p>`:''):`<p class="empty">${empty}</p>`);
 }
+let queueScope='all';
 
 /* ---------------- accounts ---------------- */
 // Account management requests (setup/contas-manuais.sql). The worker applies
@@ -370,10 +370,15 @@ function renderSteam(){
   const justDone=steamReq?.status==='done';
   const s={...(state.steam||{}),...(justDone?{configured:true,steamIdTail:steamReq.steam_id_tail||state.steam?.steamIdTail}:{})};
   const badge=$('#steamBadge');
-  badge.textContent=s.configured?`Conectada${s.steamIdTail?` · final ${s.steamIdTail}`:''}`:'Não cadastrada';
+  const pool=state.steams||{};const total=Number(pool.total)||0;
+  badge.textContent=total>1?`${total} conectadas`:s.configured?`Conectada${s.steamIdTail?` · final ${s.steamIdTail}`:''}`:'Não cadastrada';
+  const tails=Array.isArray(pool.tails)?pool.tails:[];
+  const tb=$('#steamTails');tb.hidden=!tails.length;
+  setHTML('#steamTails',tails.map(t=>`<span class="chip mono">final ${safe(t)}</span>`).join(''));
+  renderSplit(total,Number(pool.dailies)||0);
   badge.className=`pill ${s.configured?'ok':'warn'}`;
   $('#steamSummary').textContent=s.configured?
-    'O worker já entra sozinho com esta Steam. Entre de novo só se a sessão expirar, ou para colocar a Steam num worker novo.':
+    (total>1?'O worker entra sozinho em todas. Escolha abaixo quantas ficam com as dailies; as outras ficam para a Factory.':'O worker já entra sozinho com esta Steam. Conecte mais Steams para o lote andar mais rápido.'):
     'Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.';
   // One <span>: .alert is a grid and would put each piece on its own line.
   const setup=$('#steamSetup');setup.hidden=!note;setup.innerHTML=note?`<span>${note}</span>`:'';
@@ -391,6 +396,27 @@ function renderSteam(){
   clearTimeout(steamTimer);
   // While a login is open, follow it closely (Steam Guard waits for you).
   if(active&&state.view==='steam')steamTimer=setTimeout(()=>void refreshSteam(),2500);
+}
+let splitDirty=false,splitBusy=false;
+function renderSplit(total,dailies){
+  const form=$('#splitForm');form.hidden=total<2;if(total<2)return;
+  const input=$('#splitDailies');input.max=String(total);
+  if(!splitDirty&&document.activeElement!==input)input.value=String(dailies);
+  const want=Math.min(total,Math.max(0,parseInt(input.value,10)||0));
+  $('#splitInfo').textContent=`${want} de ${total} Steams fazem as dailies e ${total-want} ficam para a Factory.`;
+  $('#splitSubmit').disabled=splitBusy;
+}
+async function saveSplit(e){
+  e.preventDefault();
+  const total=Number(state.steams?.total)||0,raw=$('#splitDailies').value.trim(),n=Number(raw);
+  const v=$('#splitValidation');v.textContent='';
+  if(!/^\d+$/.test(raw)||n>total){v.textContent=`Use um número de 0 a ${total}.`;return;}
+  splitBusy=true;renderSplit(total,n);
+  const {error}=await db.rpc('oguri_set_steam_split',{p_dailies:n});
+  splitBusy=false;
+  if(error){v.textContent='Não foi possível salvar agora. Tente de novo.';renderSplit(total,n);return;}
+  splitDirty=false;state.steams={...state.steams,dailies:n};renderSplit(total,n);
+  toast('Divisão salva. O worker aplica em até 15 s.');
 }
 async function refreshSteam(){
   if(!account||!db)return;
@@ -680,7 +706,7 @@ function apply(payload){
   for(const [id,entry] of pendingToggles){const row=state.accounts.find(a=>String(a.trainer_id)===id);if(row&&row.enabled===entry.desired)pendingToggles.delete(id);}
   persistToggles();
   state.jobs=payload.jobs?.jobs||[];state.running=payload.jobs?.running||null;state.last=payload.jobs?.last||null;
-  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};state.steam=payload.steam||null;state.factory=payload.factory||null;renderFactoryPwd();
+  state.readiness=payload.readiness||{};state.scheduler=payload.scheduler||{};state.steam=payload.steam||null;state.steams=payload.steams||null;state.factory=payload.factory||null;renderFactoryPwd();
   setCarats(payload.carats||state.carats,caratVisible===null);
   render();
 }
@@ -717,13 +743,13 @@ async function refresh(){
 // the screen: the next user must never see the previous one's data.
 function clearUserData(){
   Object.assign(state,{accounts:[],jobs:[],last:null,running:null,readiness:{},scheduler:{},
-    carats:{totalEarned:0,ratePerMinute:0},steam:null,factory:null,selected:null});
+    carats:{totalEarned:0,ratePerMinute:0},steam:null,steams:null,factory:null,selected:null});
   factoryPwdReq=null;
   latestHeartbeat=null;factoryRuns=[];factoryBusy=false;restartQueued=false;restartCommandError=false;
   accountRequests=[];requestsMissing=false;orderDraft=null;
   steamReq=null;steamMissing=false;clearTimeout(steamTimer);
   pendingToggles.clear();persistToggles();openItems.clear();
-  qSource.o=new Map();qSource.h=new Map();htmlCache.clear();liveBarKey=null;
+  qSource.o=new Map();qSource.h=new Map();qSource.r=new Map();htmlCache.clear();queueScope='all';
   caratVisible=null;setCarats({totalEarned:0,ratePerMinute:0},true);
   render();renderFactory();renderRequests();
   link(false,'Aguardando conexão');
@@ -752,6 +778,8 @@ const toggleQ=e=>{const item=e.target.closest('.q-item');if(!item)return;const k
   else if(!open&&box)box.remove();};
 $('#overviewAccounts').addEventListener('click',toggleQ);
 $('#jobDetails').addEventListener('click',toggleQ);
+$('#liveList').addEventListener('click',toggleQ);
+$('#queueScope').addEventListener('click',e=>{const b=e.target.closest('button[data-scope]');if(!b)return;queueScope=b.dataset.scope;renderOverview();});
 $('#queueFilter').addEventListener('input',debounce(renderOverview));
 $('#restartDailies').addEventListener('click',restartDailies);
 $('#clearHistory').addEventListener('click',clearHistory);
@@ -767,6 +795,8 @@ $('#accountOrganize').addEventListener('click',startOrganize);
 $('#orderCancel').addEventListener('click',stopOrganize);
 $('#orderSave').addEventListener('click',saveOrder);
 $('#steamForm').addEventListener('submit',startSteamLogin);
+$('#splitForm').addEventListener('submit',saveSplit);
+$('#splitDailies').addEventListener('input',()=>{splitDirty=true;const s=state.steams||{};renderSplit(Number(s.total)||0,Number(s.dailies)||0);});
 $('#steamCodeForm').addEventListener('submit',sendSteamCode);
 $('#steamCancel').addEventListener('click',cancelSteamLogin);
 

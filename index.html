@@ -98,7 +98,7 @@
         <section class="card status-card">
           <div class="status-top">
             <span class="pill" id="jobLabel">Pronto</span>
-            <span class="chip mono" id="nextReset">Reset 12:00 BRT</span>
+            <span class="row gap"><span class="chip mono" id="phaseChip" hidden>—</span><span class="chip mono" id="nextReset">Reset 12:00 BRT</span></span>
           </div>
           <h2 class="status-title" id="runStatus">Aguardando</h2>
           <p id="progressPhase" class="phase">—</p>
@@ -112,23 +112,25 @@
           </div>
         </section>
         <div class="metrics">
-          <div class="metric"><small>Contas ativas</small><strong class="num" id="countAccounts">—</strong></div>
+          <div class="metric"><small>Nas dailies</small><strong class="num" id="countAccounts">—</strong></div>
           <div class="metric ok"><small>Concluídas</small><strong class="num" id="countGood">—</strong></div>
           <div class="metric warn"><small>Parciais</small><strong class="num" id="countPartial">—</strong></div>
           <div class="metric err"><small>Falhas</small><strong class="num" id="countFailed">—</strong></div>
         </div>
         <div class="alert" id="issueBanner" hidden></div>
         <section class="card live-card">
-          <header class="card-head"><h3>Conta em execução</h3><span class="chip mono" id="liveIndex">—</span></header>
-          <div id="liveAccount" class="live">
-            <div id="liveHead"></div>
-            <div class="bar live-bar" id="liveBarWrap" hidden><i id="liveBar"></i></div>
-            <div id="liveBody" class="live"></div>
-          </div>
-          <div class="live-feed"><h4>Atividade recente</h4><pre class="log mini scroll" id="liveLog">Sem atividades.</pre></div>
+          <header class="card-head"><h3>Rodando agora</h3><span class="chip mono" id="liveIndex">—</span></header>
+          <div id="liveList" class="queue scroll live-list"></div>
+          <div class="live-feed" id="liveFeed" hidden><h4>Atividade recente</h4><pre class="log mini scroll" id="liveLog"></pre></div>
         </section>
         <section class="card queue-card">
-          <header class="card-head"><h3>Fila do ciclo</h3><input class="search" id="queueFilter" placeholder="Filtrar por nome" aria-label="Filtrar fila"></header>
+          <header class="card-head"><h3>Contas do lote</h3><input class="search" id="queueFilter" placeholder="Filtrar por nome" aria-label="Filtrar contas"></header>
+          <div class="seg" id="queueScope" role="tablist">
+            <button type="button" class="active" data-scope="all">Todas <em id="segAll">0</em></button>
+            <button type="button" data-scope="queued">Na fila <em id="segQueued">0</em></button>
+            <button type="button" data-scope="done">Concluídas <em id="segDone">0</em></button>
+            <button type="button" data-scope="issue">Com problema <em id="segIssue">0</em></button>
+          </div>
           <div id="overviewAccounts" class="queue scroll"></div>
         </section>
       </div>
@@ -171,10 +173,21 @@
     <!-- Steam -->
     <section class="view" id="view-steam">
       <div class="split steam-split">
+        <div class="stack">
         <section class="card">
-          <header class="card-head"><h3>Conta Steam</h3><span class="pill" id="steamBadge">—</span></header>
+          <header class="card-head"><h3>Suas Steams</h3><span class="pill" id="steamBadge">—</span></header>
           <p class="muted small" id="steamSummary">Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.</p>
           <div class="alert" id="steamSetup" hidden></div>
+          <div class="steam-tails" id="steamTails" hidden></div>
+          <form id="splitForm" class="form split-form" autocomplete="off" hidden>
+            <label class="field"><span>Quantas fazem as dailies</span><input id="splitDailies" type="number" min="0" step="1" inputmode="numeric" required></label>
+            <button class="btn primary" id="splitSubmit" type="submit">Salvar</button>
+            <p class="muted small" id="splitInfo">—</p>
+            <small id="splitValidation" class="validation" role="alert"></small>
+          </form>
+        </section>
+        <section class="card">
+          <header class="card-head"><h3>Conectar uma Steam</h3></header>
           <form id="steamForm" class="form" autocomplete="off">
             <label class="field"><span>Usuário Steam (nome de login, não o apelido)</span><input id="steamUser" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="username" required></label>
             <label class="field"><span>Senha da Steam</span><input id="steamPassword" type="password" maxlength="128" autocomplete="current-password" required></label>
@@ -186,6 +199,7 @@
             <div class="row gap"><button class="btn primary" id="steamSubmit" type="submit">Entrar na Steam</button><small id="steamValidation" class="validation" role="alert"></small></div>
           </form>
         </section>
+        </div>
         <section class="card">
           <header class="card-head"><h3>Andamento</h3><span class="pill" id="steamReqBadge">—</span></header>
           <p class="steam-msg" id="steamMessage" aria-live="polite">Nenhum login enviado ainda.</p>
@@ -199,7 +213,7 @@
               <li>Depois de clicar em Entrar, aprove o login no app Steam do celular ou digite aqui o código que chegar.</li>
               <li>A senha é criptografada neste navegador e só o seu worker consegue abrir. Ela não fica guardada: o worker guarda só a sessão da Steam, dentro do cofre criptografado.</li>
               <li>O worker confere se o Umamusume está na biblioteca antes de salvar.</li>
-              <li>Entrar de novo com a mesma Steam só renova a sessão. Uma Steam diferente é recusada enquanto houver contas no cofre.</li>
+              <li>Entrar de novo com uma Steam que já está aqui só renova a sessão. Uma Steam nova entra para a lista e passa a ajudar no lote.</li>
             </ul>
           </div>
         </section>
