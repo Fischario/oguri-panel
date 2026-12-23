@@ -219,12 +219,9 @@
           </form>
           <form id="factoryForm" class="form">
             <div class="form-row">
-              <label class="field"><span>Prefixo</span><input id="factoryPrefix" value="Oguri" maxlength="15" required></label>
-              <label class="field"><span>Início</span><input id="factoryStart" type="number" min="0" value="1" required></label>
               <label class="field"><span>Quantidade</span><input id="factoryCount" type="number" min="1" max="1000" value="10" required></label>
             </div>
-            <small class="muted" id="factoryPrefixLimit"></small>
-            <div class="preview mono" id="factoryPreview">—</div>
+            <div class="preview" id="factoryPreview">Cada conta nova recebe um nome aleatório que o jogo aceita.</div>
             <small id="factoryValidation" class="validation"></small>
             <label class="check"><input id="factoryAck" type="checkbox"> Entendo que a Factory troca o vínculo Steam durante a criação.</label>
             <button class="btn primary wide" id="factoryStartButton" type="submit">Criar lote</button>

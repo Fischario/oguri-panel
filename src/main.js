@@ -42,7 +42,7 @@ const stagesMarkup = record => {
 
 const state={accounts:[],jobs:[],last:null,running:null,readiness:{},scheduler:{},carats:{totalEarned:0,ratePerMinute:0},steam:null,selected:null,view:'overview'};
 let account=null,latestHeartbeat=null,loading=false,toastTimer=null;
-let factoryRuns=[],factoryBusy=false,factoryStartChanged=false;
+let factoryRuns=[],factoryBusy=false;
 let restartBusy=false,restartQueued=false,restartCommandError=false;
 let caratTarget=0,caratVisible=null,caratTimer=null;
 const openItems=new Set();
@@ -476,6 +476,7 @@ function renderDiag(){
   $('#schedulerList').innerHTML=kv([
     ['Ativo',s.enabled?'sim':'não'],['Ciclo',s.cycleKey],['Status do ciclo',CYCLE[s.cycleStatus]||statusLabel(s.cycleStatus)],['Estado',SCHED[s.state]||s.state||'—'],
     ['Tentativas',`${s.attempts||0}/${s.maxAttempts||0}`],['Próxima tentativa',s.nextRetryAt?fmtTime(s.nextRetryAt):'—'],
+    ['Stories (2ª fase)',({pendente:'na fila',rodando:'lendo agora',feita:'feita'})[s.phase2]||'—'],
     ['Reinício pendente',s.restartPending?'sim':'não'],['Motivo',s.reason?hideInternals(s.reason):'—'],['Erro de reinício',s.restartError?hideInternals(s.restartError):'—'],
     ['Última atualização',latestHeartbeat?fmtTime(latestHeartbeat):'—'],
   ]);
@@ -505,43 +506,24 @@ function factoryStatus(status,phase=''){
   if(status==='pending'&&/^Pausa segura/.test(phase))return 'Cedendo às dailies';
   return ({pending:'Na fila',running:'Executando',done:'Concluído',failed:'Falhou',interrupted:'Interrompido'})[status]||status||'—';
 }
-const FACTORY_BATCH_LIMIT=1000,FACTORY_MAX_INDEX=999999,FACTORY_NAME_LIMIT=15;
+const FACTORY_BATCH_LIMIT=1000;
 function factoryNames(){
-  const prefix=$('#factoryPrefix').value.trim().normalize('NFC');
-  const start=Number($('#factoryStart').value),count=Number($('#factoryCount').value);
+  const count=Number($('#factoryCount').value);
   if(!Number.isInteger(count)||count<1||count>FACTORY_BATCH_LIMIT)return {error:'Escolha de 1 a 1.000 contas por lote.'};
-  if(!Number.isInteger(start)||start<0||start+count-1>FACTORY_MAX_INDEX)return {error:'Índice deve ficar entre 0 e 999.999.'};
-  const width=Math.max(2,String(count).length,String(start+count-1).length);
-  const maxPrefix=FACTORY_NAME_LIMIT-width;
-  if(!/^[\p{L}\p{N} _-]+$/u.test(prefix)||/ {2,}/.test(prefix))return {error:'Prefixo: letras, números, espaço, hífen ou _.'};
-  if(Array.from(prefix).length>maxPrefix)return {error:`Prefixo longo: máximo ${maxPrefix} caracteres (${width} dígitos reservados).`};
-  if(state.accounts.some(a=>String(a.label).toLowerCase().startsWith(prefix.toLowerCase())&&
-    Array.from({length:count},(_,n)=>prefix+String(start+n).padStart(width,'0')).some(n=>n.toLowerCase()===String(a.label).toLowerCase())))
-    return {error:'Algum nome do intervalo já existe nas contas.'};
-  return {names:Array.from({length:count},(_,n)=>prefix+String(start+n).padStart(width,'0')),prefix,start,count,width,maxPrefix};
+  return {prefix:'Lab',start:0,count};
 }
 function previewFactory(){
   const p=factoryNames();
-  const count=Number($('#factoryCount').value),start=Number($('#factoryStart').value);
-  const width=Number.isInteger(start)&&Number.isInteger(count)&&count>0?Math.max(2,String(count).length,String(start+count-1).length):2;
-  $('#factoryPrefixLimit').textContent=`Prefixo até ${Math.max(0,FACTORY_NAME_LIMIT-width)} caracteres · ${width} dígitos · nome final ≤ 15`;
-  $('#factoryPreview').textContent=p.error?'—':p.names.length>5?`${p.names.slice(0,3).join(' · ')} … ${p.names.at(-1)}`:p.names.join(' · ');
-  const v=$('#factoryValidation');v.textContent=p.error||`${p.count} conta(s) · ritmo máx. 10/h`;v.classList.toggle('valid',!p.error);
+  const v=$('#factoryValidation');v.textContent=p.error||`${p.count} conta(s) · nomes aleatórios`;v.classList.toggle('valid',!p.error);
   $('#factoryStartButton').disabled=!!p.error||factoryBusy;
 }
-function autoFactoryIndex(){
-  if(factoryStartChanged)return;
-  const prefix=$('#factoryPrefix').value.trim(),lower=prefix.toLowerCase();
-  const idx=state.accounts.map(a=>String(a.label||'')).filter(l=>l.toLowerCase().startsWith(lower))
-    .map(l=>l.slice(prefix.length)).filter(s=>/^\d+$/.test(s)).map(Number);
-  if(idx.length)$('#factoryStart').value=String(Math.max(...idx)+1);
-}
-const range=j=>{const w=Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length);
+const range=j=>j.prefix==='Lab'&&Number(j.start_index)===0?`${j.count} conta(s) com nome aleatório`:rangeLegacy(j);
+const rangeLegacy=j=>{const w=Math.max(2,String(j.count).length,String(j.start_index+j.count-1).length);
   return `${j.prefix}${String(j.start_index).padStart(w,'0')} → ${j.prefix}${String(j.start_index+j.count-1).padStart(w,'0')}`;};
 function renderFactory(){
   const cur=factoryRuns[0];
   factoryBusy=factoryRuns.some(j=>['pending','running'].includes(j.status));
-  autoFactoryIndex();previewFactory();
+  previewFactory();
   const b=$('#factoryCurrentBadge');b.textContent=factoryStatus(cur?.status,cur?.phase);
   b.className=`pill ${cur?.status==='done'?'ok':cur?.status==='failed'?'err':cur?.status==='running'?'running':cur?.status==='pending'?'warn':''}`;
   $('#factoryCreated').textContent=Number(cur?.created_count||0);
@@ -602,12 +584,12 @@ async function startFactory(e){
   const p=factoryNames();if(p.error)return toast(p.error);
   if(state.factory&&!state.factory.hasPassword)return toast('Salve antes a senha do Data Link das contas novas.');
   if(!$('#factoryAck').checked)return toast('Confirme a operação antes de iniciar.');
-  if(!confirm(`Criar ${p.count} conta(s), de ${p.names[0]} até ${p.names.at(-1)}?`))return;
+  if(!confirm(`Criar ${p.count} conta(s) com nomes aleatórios?`))return;
   $('#factoryStartButton').disabled=true;
   try{
     const {error}=await db.from('oguri_factory_jobs').insert({owner_id:account.id,prefix:p.prefix,start_index:p.start,count:p.count});
     if(error)throw error;
-    $('#factoryAck').checked=false;factoryStartChanged=false;toast('Lote na fila. A criação começa na próxima janela segura.');
+    $('#factoryAck').checked=false;toast('Lote na fila. A criação começa na próxima janela segura.');
     await refreshFactory();
   }catch(err){toast('Não foi possível criar o lote. Tente novamente.');}
   finally{previewFactory();}
@@ -787,9 +769,9 @@ $('#orderSave').addEventListener('click',saveOrder);
 $('#steamForm').addEventListener('submit',startSteamLogin);
 $('#steamCodeForm').addEventListener('submit',sendSteamCode);
 $('#steamCancel').addEventListener('click',cancelSteamLogin);
-$('#factoryPrefix').addEventListener('input',()=>{autoFactoryIndex();previewFactory();});
+
 $('#factoryCount').addEventListener('input',previewFactory);
-$('#factoryStart').addEventListener('input',()=>{factoryStartChanged=true;previewFactory();});
+
 $('#factoryForm').addEventListener('submit',startFactory);
 $('#factoryPwdForm').addEventListener('submit',saveFactoryPwd);
 $('#factoryRefresh').addEventListener('click',refreshFactory);
