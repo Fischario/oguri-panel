@@ -3,11 +3,12 @@
 export function previewPayload(){
   const now=Date.now();
   const names=Array.from({length:42},(_,i)=>`Exemplo${String(i+1).padStart(2,'0')}`);
-  const accounts=names.map((label,i)=>({trainer_id:String(100000000+i*7919),label,enabled:i%9!==4,available:i!==40,
+  const accounts=names.map((label,i)=>({trainer_id:String(100000000+i*7919),label,enabled:i%9!==4,available:i!==40,carats:i%5===3?undefined:18000+((i*7919)%9000),
     ...(i===41?{manual:true,linked:false}:{})}));
-  const statuses=['done','done','done','partial','done','failed','done','done','done','done','done','done','partial','done','done','done','done','done','running'];
-  const jobAccounts=statuses.map((status,i)=>({index:i+1,total:38,label:names[i],status,percent:status==='running'?62:100,
-    phase:status==='running'?'Corridas diárias':status==='failed'?'HTTP 403 em tool/start_session':'Concluída',
+  const statuses=['done','done','done','partial','done','failed','done','done','done','done','done','done','partial','done','done','done','done','done',...Array(8).fill('running'),'queued','queued'];
+  const steamNames=['yakuzanagashi','musumelabrat04','oguri_alt1','oguri_alt2','oguri_alt3','oguri_alt4','oguri_alt5','oguri_alt6','oguri_alt7','oguri_alt8','oguri_alt9','oguri_alt10','oguri_alt11','oguri_alt12','oguri_alt13','oguri_alt14'];
+  const jobAccounts=statuses.map((status,i)=>({index:i+1,total:38,label:names[i],status,percent:status==='running'?(i*13)%95:status==='queued'?0:100,carats:status==='queued'?undefined:23000+i*41,caratsGain:status==='done'||status==='partial'?1325:undefined,steam:status==='running'?steamNames[i-18]:undefined,
+    phase:status==='running'?['Auto Career','Corridas diárias','Team Trials','Missões'][i%4]+` · Steam ${steamNames[i-18]}`:status==='queued'?'Na fila':status==='failed'?'HTTP 403 em tool/start_session':'Concluída',
     sections:{MISSÕES:{Diárias:'COLETADA',Semanais:status==='partial'?'PENDENTE':'COLETADA'},
       DAILIES:{'Team Rank':i===2?'SUBIU F → D1 · 40.558 pts':'RANK F (2.261 pts) · JÁ NO MÁXIMO COM AS VETERANS ATUAIS',
         'Daily Race':i%3===1?'LIBERA COM TEAM RANK MAIOR · ATUAL F':'3 CORRIDAS'},
@@ -25,7 +26,7 @@ export function previewPayload(){
       clientVersions:{appVersion:'1.36.0',resourceVersion:'10009100',source:'confirmed_session'}},
     scheduler:{enabled:true,state:'running',cycleKey:'2026-12-02',cycleStatus:'running',attempts:1,maxAttempts:3,resetTime:'12:00',jobId:job.id},
     carats:{totalEarned:184230,ratePerMinute:41.5},
-    steams:{total:16,dailies:10,tails:[]},
+    steams:{total:16,dailies:10,tails:[],list:steamNames.map((name,i)=>({name,tail:String(1000+i),busy:i<8?'dailies':i<13?'factory':'',ok:true}))},
     steam:{enabled:true,configured:true,steamIdTail:'0245',busy:false,publicKey:'BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='},
   };
 }

@@ -51,7 +51,9 @@ const LIST_CAP=250;
 // Skip DOM work when nothing changed (big lists made every poll janky).
 const htmlCache=new Map();
 function setHTML(sel,html){if(htmlCache.get(sel)===html)return;htmlCache.set(sel,html);$(sel).innerHTML=html;}
-const qItem=(a,p,phase)=>{const k=`${p}${a.index}`;return `<button type="button" class="q-item" data-q="${safe(k)}"><span class="idx">${safe(a.index)}/${safe(a.total)}</span><div><b>${safe(a.label)}${teamRankUp(a)?`<span class="rank-up" title="Team Rank subiu">▲ ${safe(teamRankUp(a))}</span>`:''}</b><small>${safe(phase)}</small></div>${pill(a.status)}${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;};
+const num=n=>Number(n).toLocaleString('pt-BR');
+const caratTag=(c,g)=>c==null&&!g?'<span class="cr none">—</span>':`<span class="cr"><svg aria-hidden="true"><use href="#i-carat"/></svg>${c==null?'':num(c)}${g>0?`<em>+${num(g)}</em>`:''}</span>`;
+const qItem=(a,p,phase)=>{const k=`${p}${a.index}`;return `<button type="button" class="q-item" data-q="${safe(k)}"><span class="idx">${safe(a.index)}</span><div class="q-main"><b>${safe(a.label)}${teamRankUp(a)?`<span class="rank-up" title="Team Rank subiu">▲ ${safe(teamRankUp(a))}</span>`:''}</b><small>${safe(phase)}</small></div>${caratTag(a.carats,a.caratsGain)}${pill(a.status)}${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;};
 const debounce=(fn,ms=150)=>{let t;return(...x)=>{clearTimeout(t);t=setTimeout(()=>fn(...x),ms);};};
 
 const PENDING_KEY='oguri-daily-switch-pending-v2';
@@ -146,16 +148,13 @@ function renderOverview(){
   pc.textContent=phase2==='rodando'?'2ª fase · stories':phase2==='feita'?'2 fases feitas':phase2==='pendente'?'1ª fase feita':'1ª fase · dailies';
 
   const now=running?accounts.filter(a=>a.status==='running'):[];
-  const steams=Number(state.steams?.dailies)||0;
-  $('#liveIndex').textContent=running?`${now.length}${steams?` de ${steams} Steams`:''}`:'—';
+  const slots=Math.max(now.length,Number(state.steams?.dailies)||0);
+  $('#liveIndex').textContent=slots?`${now.length} de ${slots} Steams`:'—';
   qSource.r=new Map(now.map(a=>[`r${a.index}`,a]));
-  setHTML('#liveList',now.length?now.map(a=>{const k=`r${a.index}`,p=Math.max(0,Math.min(100,Number(a.percent)||0));
-    return `<button type="button" class="q-item run-item" data-q="${safe(k)}"><div><b>${safe(a.label)}</b><small>${safe(shortPhase(a.phase||'',70))}</small></div><span class="mono pct">${p}%</span><div class="bar live-bar running"><i style="transform:scaleX(${p/100})"></i></div>${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;}).join(''):
-    `<p class="empty">${running?'Preparando as próximas contas…':'Nenhuma conta rodando agora.'}</p>`);
-
-  const feed=(job?.logs||[]).slice(-30).reverse().map(l=>`${shortTime(l.at)}  ${hideInternals(l.text)}`).join('\n');
-  $('#liveFeed').hidden=!feed;
-  const logBox=$('#liveLog');if(logBox.textContent!==feed)logBox.textContent=feed;
+  const cells=now.map(a=>{const k=`r${a.index}`,p=Math.max(0,Math.min(100,Number(a.percent)||0));
+    return `<button type="button" class="q-item slot" data-q="${safe(k)}"><div class="slot-top"><b>${safe(a.label)}</b>${caratTag(a.carats,a.caratsGain)}</div><small>${safe(shortPhase(String(a.phase||'').replace(/\s*·\s*Steam\s+\S+\s*$/,''),60))}${a.steam?` · <span class="mono">${safe(a.steam)}</span>`:''}</small><span class="mono pct">${p}%</span><div class="slot-foot"><div class="bar live-bar running"><i style="transform:scaleX(${p/100})"></i></div></div>${openItems.has(k)?`<div class="q-detail">${stagesMarkup(a)}</div>`:''}</button>`;});
+  for(let i=now.length;i<slots;i++)cells.push(`<div class="slot idle"><b>Livre</b><small>${running?'Pegando a próxima conta':'Esperando o próximo lote'}</small><div class="slot-foot"><div class="bar"><i></i></div></div></div>`);
+  setHTML('#liveList',cells.length?cells.join(''):'<p class="empty">Nenhuma Steam nas dailies.</p>');
 
   const issue=a=>['failed','partial','interrupted'].includes(a.status);
   const groups={all:accounts.filter(a=>a.status!=='running'),queued:accounts.filter(a=>a.status==='queued'),
@@ -198,13 +197,16 @@ function renderAccounts(){
   const removing=pendingRemovals();
   syncOrderDraft();
   const byId=new Map(state.accounts.map(a=>[String(a.trainer_id),a]));
-  const ordered=orderDraft?orderDraft.map(id=>byId.get(id)):state.accounts;
+  const sort=$('#accountSort').value;
+  const ordered=orderDraft?orderDraft.map(id=>byId.get(id)):sort==='carats'?state.accounts.slice().sort((x,y)=>(Number(y.carats)||-1)-(Number(x.carats)||-1)):sort==='name'?state.accounts.slice().sort((x,y)=>String(x.label).localeCompare(String(y.label),'pt-BR')):state.accounts;
+  $('#accountSort').disabled=!!orderDraft;
   const list=ordered.filter(a=>{
     if(term&&!String(a.label).toLowerCase().includes(term)&&!String(a.trainer_id).includes(term))return false;
     if(scope==='on')return a.enabled; if(scope==='off')return !a.enabled&&a.available!==false;
     if(scope==='pending')return a.available===false; return true;
   });
-  $('#accountCount').textContent=`· ${list.length} de ${state.accounts.length}`;
+  const sum=list.reduce((t,a)=>t+(Number(a.carats)||0),0);
+  $('#accountCount').textContent=`· ${list.length} de ${state.accounts.length}${sum?` · ${num(sum)} carats`:''}`;
   $('#accountsList').classList.toggle('ordering',!!orderDraft);
   if(orderDraft){
     const last=orderDraft.length;
@@ -223,7 +225,7 @@ function renderAccounts(){
   }
   setHTML('#accountsList',list.length?list.slice(0,600).map(a=>{
     const id=String(a.trainer_id),pending=pendingToggles.has(id),available=a.available!==false,gone=removing.has(id);
-    return `<div class="acct ${a.enabled?'':'off'}"><div><b>${safe(a.label)}</b><small>${safe(id)}</small> ${accountTags(a,gone)}</div>
+    return `<div class="acct ${a.enabled?'':'off'}"><div><b>${safe(a.label)}</b><small>${safe(id)}</small> ${accountTags(a,gone)}</div>${caratTag(a.carats,0)}
       <label class="switch"><input class="account-toggle" type="checkbox" data-trainer-id="${safe(id)}" ${a.enabled?'checked':''} ${pending||!available||gone?'disabled':''} aria-label="Dailies de ${safe(a.label)}"><span></span></label></div>`;
   }).join('')+(list.length>600?`<p class="more-note">+${list.length-600} contas · use a busca</p>`:''):'<p class="empty">Nenhuma conta encontrada.</p>');
 }
@@ -372,10 +374,7 @@ function renderSteam(){
   const badge=$('#steamBadge');
   const pool=state.steams||{};const total=Number(pool.total)||0;
   badge.textContent=total>1?`${total} conectadas`:s.configured?`Conectada${s.steamIdTail?` · final ${s.steamIdTail}`:''}`:'Não cadastrada';
-  const tails=Array.isArray(pool.tails)?pool.tails:[];
-  const tb=$('#steamTails');tb.hidden=!tails.length;
-  setHTML('#steamTails',tails.map(t=>`<span class="chip mono">final ${safe(t)}</span>`).join(''));
-  renderSplit(total,Number(pool.dailies)||0);
+  renderSplit();
   badge.className=`pill ${s.configured?'ok':'warn'}`;
   $('#steamSummary').textContent=s.configured?
     (total>1?'O worker entra sozinho em todas. Escolha abaixo quantas ficam com as dailies; as outras ficam para a Factory.':'O worker já entra sozinho com esta Steam. Conecte mais Steams para o lote andar mais rápido.'):
@@ -397,26 +396,36 @@ function renderSteam(){
   // While a login is open, follow it closely (Steam Guard waits for you).
   if(active&&state.view==='steam')steamTimer=setTimeout(()=>void refreshSteam(),2500);
 }
-let splitDirty=false,splitBusy=false;
-function renderSplit(total,dailies){
-  const form=$('#splitForm');form.hidden=total<2;if(total<2)return;
-  const input=$('#splitDailies');input.max=String(total);
-  if(!splitDirty&&document.activeElement!==input)input.value=String(dailies);
-  const want=Math.min(total,Math.max(0,parseInt(input.value,10)||0));
-  $('#splitInfo').textContent=`${want} de ${total} Steams fazem as dailies e ${total-want} ficam para a Factory.`;
-  $('#splitSubmit').disabled=splitBusy;
+let splitDrag=null,splitBusy=false;
+function splitState(){const p=state.steams||{};const list=Array.isArray(p.list)?p.list:[];const total=Number(p.total)||list.length;
+  return {total,dailies:Math.min(total,Number(p.dailies)||0),list};}
+function renderSplit(){
+  const {total,dailies:saved,list}=splitState();
+  $('#splitBox').hidden=total<1;if(total<1)return;
+  const d=splitDrag??saved,f=total-d;
+  $('#splitD').textContent=d;$('#splitF').textContent=f;
+  const name=s=>s.name||`Steam ${s.tail}`;
+  const dUse=list.filter(s=>s.busy==='dailies').map(name),fUse=list.filter(s=>s.busy==='factory').map(name);
+  const cells=[];
+  for(let i=0;i<total;i++){const left=i<d,slot=left?i:total-1-i,users=left?dUse:fUse,busy=slot<users.length;
+    cells.push(`<span class="sc ${left?'d':'f'} ${busy?'busy':''}" title="${safe(busy?users[slot]:'livre')}">${safe(busy?users[slot]:'livre')}</span>`);}
+  setHTML('#splitCells',cells.join(''));
+  const h=$('#splitHandle');h.style.left=`${d/total*100}%`;h.setAttribute('aria-valuemax',total);h.setAttribute('aria-valuenow',d);h.disabled=splitBusy;
+  const notes=[];
+  if(dUse.length>d)notes.push(`${dUse.length-d} Steam(s) das dailies passam para a Factory quando terminarem a conta atual.`);
+  if(fUse.length>f)notes.push(`${fUse.length-f} Steam(s) da Factory passam para as dailies quando terminarem o bloco atual.`);
+  const off=list.filter(s=>s.ok===false).length;if(off)notes.push(`${off} Steam(s) precisam entrar de novo e ficam paradas até lá.`);
+  $('#splitInfo').textContent=splitBusy?'Salvando…':notes.join(' ')||'Arraste a divisória para mudar quantas Steams cada tarefa usa ao mesmo tempo.';
 }
-async function saveSplit(e){
-  e.preventDefault();
-  const total=Number(state.steams?.total)||0,raw=$('#splitDailies').value.trim(),n=Number(raw);
-  const v=$('#splitValidation');v.textContent='';
-  if(!/^\d+$/.test(raw)||n>total){v.textContent=`Use um número de 0 a ${total}.`;return;}
-  splitBusy=true;renderSplit(total,n);
+function splitAt(x){const {total}=splitState();const r=$('#splitBar').getBoundingClientRect();return Math.max(0,Math.min(total,Math.round((x-r.left)/r.width*total)));}
+async function commitSplit(n){
+  const {dailies}=splitState();splitDrag=null;
+  if(n===dailies){renderSplit();return;}
+  splitBusy=true;state.steams={...state.steams,dailies:n};renderSplit();
   const {error}=await db.rpc('oguri_set_steam_split',{p_dailies:n});
   splitBusy=false;
-  if(error){v.textContent='Não foi possível salvar agora. Tente de novo.';renderSplit(total,n);return;}
-  splitDirty=false;state.steams={...state.steams,dailies:n};renderSplit(total,n);
-  toast('Divisão salva. O worker aplica em até 15 s.');
+  if(error){state.steams={...state.steams,dailies};toast('Não foi possível salvar a divisão. Tente de novo.');}
+  renderSplit();
 }
 async function refreshSteam(){
   if(!account||!db)return;
@@ -795,8 +804,13 @@ $('#accountOrganize').addEventListener('click',startOrganize);
 $('#orderCancel').addEventListener('click',stopOrganize);
 $('#orderSave').addEventListener('click',saveOrder);
 $('#steamForm').addEventListener('submit',startSteamLogin);
-$('#splitForm').addEventListener('submit',saveSplit);
-$('#splitDailies').addEventListener('input',()=>{splitDirty=true;const s=state.steams||{};renderSplit(Number(s.total)||0,Number(s.dailies)||0);});
+$('#splitBar').addEventListener('pointerdown',e=>{if(splitBusy||e.button!==0)return;e.preventDefault();const bar=e.currentTarget;bar.setPointerCapture(e.pointerId);bar.classList.add('dragging');splitDrag=splitAt(e.clientX);renderSplit();});
+$('#splitBar').addEventListener('pointermove',e=>{if(splitDrag===null)return;const n=splitAt(e.clientX);if(n!==splitDrag){splitDrag=n;renderSplit();}});
+const endSplit=e=>{if(splitDrag===null)return;e.currentTarget.classList.remove('dragging');void commitSplit(splitDrag);};
+$('#splitBar').addEventListener('pointerup',endSplit);
+$('#splitBar').addEventListener('pointercancel',endSplit);
+$('#splitHandle').addEventListener('keydown',e=>{const {total,dailies}=splitState();const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!step||splitBusy)return;e.preventDefault();void commitSplit(Math.max(0,Math.min(total,dailies+step)));});
+$('#accountSort').addEventListener('change',renderAccounts);
 $('#steamCodeForm').addEventListener('submit',sendSteamCode);
 $('#steamCancel').addEventListener('click',cancelSteamLogin);
 

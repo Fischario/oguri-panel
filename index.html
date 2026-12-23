@@ -120,8 +120,7 @@
         <div class="alert" id="issueBanner" hidden></div>
         <section class="card live-card">
           <header class="card-head"><h3>Rodando agora</h3><span class="chip mono" id="liveIndex">—</span></header>
-          <div id="liveList" class="queue scroll live-list"></div>
-          <div class="live-feed" id="liveFeed" hidden><h4>Atividade recente</h4><pre class="log mini scroll" id="liveLog"></pre></div>
+          <div id="liveList" class="slots"></div>
         </section>
         <section class="card queue-card">
           <header class="card-head"><h3>Contas do lote</h3><input class="search" id="queueFilter" placeholder="Filtrar por nome" aria-label="Filtrar contas"></header>
@@ -143,6 +142,7 @@
           <h3>Contas <small class="muted" id="accountCount"></small></h3>
           <div class="row gap"><input class="search" id="accountFilter" placeholder="Nome ou trainer ID" aria-label="Buscar contas">
           <select id="accountScope" class="search" aria-label="Filtro"><option value="all">Todas</option><option value="on">Ativas</option><option value="off">Inativas</option><option value="pending">Pendentes</option></select>
+          <select id="accountSort" class="search" aria-label="Ordem"><option value="order">Ordem do lote</option><option value="carats">Mais carats</option><option value="name">Nome</option></select>
           <button class="btn small" id="accountAddToggle" type="button" aria-expanded="false" aria-controls="accountManage">Adicionar conta</button>
           <button class="btn ghost small" id="accountOrganize" type="button" aria-pressed="false">Organizar</button></div>
         </header>
@@ -172,20 +172,19 @@
 
     <!-- Steam -->
     <section class="view" id="view-steam">
+      <div class="stack">
+      <section class="card">
+        <header class="card-head"><h3>Suas Steams</h3><span class="pill" id="steamBadge">—</span></header>
+        <p class="muted small" id="steamSummary">Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.</p>
+        <div class="alert" id="steamSetup" hidden></div>
+        <div class="sbox" id="splitBox" hidden>
+          <div class="split-legend"><span class="lg-d">Dailies <b id="splitD">0</b></span><span class="lg-f">Factory <b id="splitF">0</b></span></div>
+          <div class="split-bar" id="splitBar"><div class="split-cells" id="splitCells"></div><button type="button" class="split-handle" id="splitHandle" role="slider" aria-label="Divisória entre dailies e Factory" aria-valuemin="0"></button></div>
+          <p class="muted small" id="splitInfo">Arraste a divisória para mudar quantas Steams cada tarefa usa ao mesmo tempo.</p>
+        </div>
+      </section>
       <div class="split steam-split">
         <div class="stack">
-        <section class="card">
-          <header class="card-head"><h3>Suas Steams</h3><span class="pill" id="steamBadge">—</span></header>
-          <p class="muted small" id="steamSummary">Entre uma vez com a conta Steam que tem o Umamusume (Global). Depois disso o worker entra sozinho.</p>
-          <div class="alert" id="steamSetup" hidden></div>
-          <div class="steam-tails" id="steamTails" hidden></div>
-          <form id="splitForm" class="form split-form" autocomplete="off" hidden>
-            <label class="field"><span>Quantas fazem as dailies</span><input id="splitDailies" type="number" min="0" step="1" inputmode="numeric" required></label>
-            <button class="btn primary" id="splitSubmit" type="submit">Salvar</button>
-            <p class="muted small" id="splitInfo">—</p>
-            <small id="splitValidation" class="validation" role="alert"></small>
-          </form>
-        </section>
         <section class="card">
           <header class="card-head"><h3>Conectar uma Steam</h3></header>
           <form id="steamForm" class="form" autocomplete="off">
@@ -217,6 +216,7 @@
             </ul>
           </div>
         </section>
+      </div>
       </div>
     </section>
 
